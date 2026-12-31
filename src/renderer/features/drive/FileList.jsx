@@ -10,7 +10,7 @@ import {
 } from './driveSlice';
 import { Spinner } from '@shared/ui/Spinner';
 import Pagination from '@shared/ui/Pagination';
-import { getRenamedFileName } from '@shared/domain/renameOperations.mjs';
+import { getRenamedFileName } from '@shared/domain/renameOperations';
 import GoogleDriveIcon from '@assets/google-drive.svg?react';
 import CheckSquareIcon from '@assets/check-square.svg?react';
 import MinusSquareIcon from '@assets/minus-square.svg?react';

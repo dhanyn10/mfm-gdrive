@@ -1,7 +1,20 @@
 import type { ElectronApplication } from '@playwright/test';
-import { IPC_CHANNELS } from '../../src/shared/contracts/ipc.mjs';
+import { IPC_CHANNELS } from '../../src/shared/contracts/ipc';
 
-export const E2E_FIXTURES = {
+interface FixtureFile {
+  id: string;
+  name: string;
+}
+
+interface FixtureFolder {
+  id: string;
+  name: string;
+}
+
+export const E2E_FIXTURES: {
+  folders: FixtureFolder[];
+  files: Record<string, FixtureFile[]>;
+} = {
   folders: [{ id: 'folder-1', name: 'Folder A' }],
   files: {
     'folder-1': [

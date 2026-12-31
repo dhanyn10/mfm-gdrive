@@ -18,7 +18,10 @@ test.describe('MFM GDrive Electron app', () => {
     if (process.platform === 'linux') args.push('--no-sandbox');
 
     // Always exercise the production renderer build, never a stray dev server.
-    const env = { ...process.env };
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined) env[key] = value;
+    }
     delete env.VITE_DEV_SERVER_URL;
 
     electronApp = await electron.launch({ args, env });
@@ -35,11 +38,18 @@ test.describe('MFM GDrive Electron app', () => {
   });
 
   test('exposes a context-isolated bridge without Node globals', async () => {
-    const globals = await page.evaluate(() => ({
-      hasBridge: typeof globalThis.electronAPI?.checkAuth === 'function',
-      hasRequire: typeof globalThis.require === 'function',
-      hasProcess: typeof globalThis.process !== 'undefined',
-    }));
+    const globals = await page.evaluate(() => {
+      const g = globalThis as unknown as {
+        electronAPI?: { checkAuth?: unknown };
+        require?: unknown;
+        process?: unknown;
+      };
+      return {
+        hasBridge: typeof g.electronAPI?.checkAuth === 'function',
+        hasRequire: typeof g.require === 'function',
+        hasProcess: typeof g.process !== 'undefined',
+      };
+    });
 
     expect(globals.hasBridge).toBe(true);
     expect(globals.hasRequire).toBe(false);

@@ -88,27 +88,6 @@ export const fetchFiles = createAsyncThunk(
   }
 );
 
-export const searchFolders = createAsyncThunk(
-  'drive/searchFolders',
-  async ({ query, pageToken = null }, { dispatch }) => {
-    if (!query) return { folders: [], nextPageToken: null };
-    dispatch(setSearchingFolders(true));
-    try {
-      const data = await apiClient.searchFolders(query, pageToken);
-      if (!data || data.error) {
-        if (data?.error) dispatch(reportDriveError(data));
-        return { folders: [], nextPageToken: null };
-      }
-      return data;
-    } catch (error) {
-      console.error("Failed to search folders:", error);
-      return { folders: [], nextPageToken: null };
-    } finally {
-      dispatch(setSearchingFolders(false));
-    }
-  }
-);
-
 const initialState = {
   // Navigation
   currentParentId: 'root',

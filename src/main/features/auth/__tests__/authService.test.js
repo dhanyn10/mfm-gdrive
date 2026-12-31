@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import authServiceModule from '../authService.js';
-
-const { createAuthService, SCOPES } = authServiceModule;
+import { createAuthService, SCOPES } from '../authService';
 
 const PATHS = {
   tokenPath: '/user-data/token.json',

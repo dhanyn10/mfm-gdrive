@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import authIpcModule from '../authIpc.js';
-import { IPC_CHANNELS } from '../../../../shared/contracts/ipc.mjs';
-
-const { registerAuthIpc } = authIpcModule;
+import { registerAuthIpc } from '../authIpc';
+import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
 
 function createFakeIpcMain() {
   const handlers = new Map();
@@ -23,7 +21,6 @@ function register(overrides = {}) {
     ipcMain,
     authorize: vi.fn().mockResolvedValue(null),
     getUserDataPath: () => '/user-data',
-    getLocalTokenBasePath: () => '/app',
     logger,
     ...overrides,
   };
@@ -36,7 +33,6 @@ describe('registerAuthIpc', () => {
     const { ipcMain } = register();
 
     expect(ipcMain.handlers.get(IPC_CHANNELS.getUserDataPath)()).toBe('/user-data');
-    expect(ipcMain.handlers.get(IPC_CHANNELS.getLocalTokenBasePath)()).toBe('/app');
   });
 
   it('checkAuth returns whether authorize produced a client', async () => {

@@ -1,25 +1,24 @@
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
-const { IPC_CHANNELS } = require('../../../shared/contracts/ipc.mjs');
-const { assertExecuteOperationRequest } = require('../../lib/validation');
+import { IPC_CHANNELS } from '../../../shared/contracts/ipc';
+import type {
+  DriveFile,
+  ExecuteOperationResult,
+  RenameOperationType,
+  RenameParams,
+  UpdatedFile,
+} from '../../../shared/contracts/ipc';
+import { getRenamedFileName } from '../../../shared/domain/renameOperations';
+import { assertExecuteOperationRequest } from '../../lib/validation';
 
-// Shared ESM domain module, loaded lazily so the main process stays CommonJS.
-let renameOperationsPromise = null;
-
-function loadRenameOperations() {
-  if (!renameOperationsPromise) {
-    const domainUrl = pathToFileURL(
-      path.join(__dirname, '../../../shared/domain/renameOperations.mjs')
-    ).href;
-    renameOperationsPromise = import(domainUrl);
-  }
-  return renameOperationsPromise;
+interface IpcEventLike {
+  sender: {
+    send: (channel: string, ...args: unknown[]) => void;
+  };
 }
 
 /**
  * Creates the IPC handler for the `execute-operation` channel.
  *
- * The rename transformation itself lives in `src/shared/domain/renameOperations.mjs`
+ * The rename transformation itself lives in `src/shared/domain/renameOperations.ts`
  * so execution and preview always use the same rules.
  *
  * Behavior preserved from the original inline handler:
@@ -28,23 +27,29 @@ function loadRenameOperations() {
  * - Successful renames emit `operation-complete` per file and are returned.
  * - When nothing changed, emits `update-status` with "No files needed changes.".
  * - Unexpected errors resolve to `{ error, errorCode }` (errors are not thrown to IPC).
- *
- * @param {{ renameFile: (fileId: string, newName: string) => Promise<unknown> }} deps
  */
-function createExecuteOperationHandler({ renameFile }) {
-  return async (event, operation, params, files) => {
+export function createExecuteOperationHandler({
+  renameFile,
+}: {
+  renameFile: (fileId: string, newName: string) => Promise<unknown>;
+}) {
+  return async (
+    event: IpcEventLike,
+    operation: RenameOperationType,
+    params: RenameParams,
+    files: DriveFile[]
+  ): Promise<ExecuteOperationResult> => {
     if (!files || files.length === 0) return [];
 
     try {
       assertExecuteOperationRequest(operation, params, files);
     } catch (error) {
-      return { error: error.message, errorCode: error.code };
+      const err = error as Error & { code?: string };
+      return { error: err.message, errorCode: err.code };
     }
 
-    const updatedFiles = [];
+    const updatedFiles: UpdatedFile[] = [];
     try {
-      const { getRenamedFileName } = await loadRenameOperations();
-
       for (const file of files) {
         const newName = getRenamedFileName(file.name, operation, params);
 
@@ -66,12 +71,9 @@ function createExecuteOperationHandler({ renameFile }) {
       }
       return updatedFiles;
     } catch (error) {
-      console.error('Error executing operation:', error);
-      return { error: error.message, errorCode: error.code };
+      const err = error as Error & { code?: string };
+      console.error('Error executing operation:', err);
+      return { error: err.message, errorCode: err.code };
     }
   };
 }
-
-module.exports = {
-  createExecuteOperationHandler,
-};

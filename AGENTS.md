@@ -12,8 +12,10 @@ Redux Toolkit, Vite 6, Tailwind CSS 4, Google Drive API, Vitest, Playwright.
 
 ```bash
 pnpm install
-pnpm dev             # Vite dev server + Electron with remote debugging
-pnpm run build       # Vite production build -> dist-vite/
+pnpm dev             # build main once, then watch main + Vite server + Electron
+pnpm run build:main  # esbuild bundle main + preload -> dist-main/
+pnpm run typecheck   # tsc: src/main + src/shared + test/e2e configs
+pnpm run build       # build main + Vite renderer -> dist-main/, dist-vite/
 pnpm run test:run    # Vitest single run (use this before finishing a task)
 pnpm test            # Vitest watch mode
 pnpm run coverage    # Vitest with v8 coverage
@@ -22,45 +24,46 @@ pnpm run build && pnpm run test:e2e   # Playwright Electron e2e (needs display /
 
 If PowerShell blocks `pnpm`, use `pnpm.cmd`.
 
-CI runs on GitHub Actions (`.github/workflows/ci.yml`): Node 22, `pnpm run test:run`,
-`pnpm run build`, then Playwright Electron e2e under `xvfb-run`.
-Node >= 22.12 is required because main-process files load shared `.mjs` modules
-via `require(esm)`.
+CI runs on GitHub Actions (`.github/workflows/ci.yml`): Node 22, `pnpm run typecheck`,
+`pnpm run test:run`, `pnpm run build`, then Playwright Electron e2e under `xvfb-run`.
+`dist-main/` and `dist-vite/` are generated build output (gitignored); never edit
+them by hand.
 
-## Repository map (as of Phase 3 refactor)
+## Repository map (TypeScript: main + shared typed, renderer still JS/JSX)
 
 ```text
 src/
-  main/                          # Electron main process (CommonJS)
-    main.js                      # bootstrap only (app lifecycle + window creation)
-    preload.js                   # exposes window.electronAPI via contextBridge
+  main/                          # Electron main process (TS ESM source -> esbuild CJS bundle)
+    main.ts                      # bootstrap only (app lifecycle + window creation)
+    preload.ts                   # contextBridge -> window.electronAPI (bundled, sandboxed)
     app/
-      createWindow.js            # hardened BrowserWindow factory (contextIsolation on, nodeIntegration off)
-      registerIpc.js             # composition root: wires services + feature IPC registration
+      createWindow.ts            # hardened BrowserWindow factory (contextIsolation on, nodeIntegration off, sandbox on)
+      registerIpc.ts             # composition root: wires services + feature IPC registration
       __tests__/createWindow.test.js
     features/
       auth/
-        authService.js           # token load/save + OAuth authorize (injectable deps)
-        authIpc.js               # check-auth/authorize/app path IPC handlers
+        authService.ts           # token load/save + OAuth authorize (injectable deps)
+        authIpc.ts               # check-auth/authorize/user-data-path IPC handlers
         __tests__/
       drive/
-        driveApi.js              # Google Drive API adapter factory (list/search/rename)
-        driveIpc.js              # get-folders/search-folders/get-files IPC + result mapping
+        driveApi.ts              # Google Drive API adapter factory (folders/files/rename)
+        driveIpc.ts              # get-folders/get-files IPC + result mapping
         __tests__/
       rename/
-        executeOperation.js      # execute-operation IPC handler factory
-        renameIpc.js             # registers execute-operation + undo-rename
+        executeOperation.ts      # execute-operation IPC handler factory
+        renameIpc.ts             # registers execute-operation + undo-rename
         __tests__/
       window/
-        windowIpc.js             # minimize/maximize/close/show-submenu IPC
-        menuTemplates.js         # native submenu templates (injectable openExternal)
+        windowIpc.ts             # minimize/maximize/close/show-submenu IPC
+        menuTemplates.ts         # native submenu templates (injectable openExternal)
         __tests__/
     lib/
-      networkErrors.js           # isNetworkError / throwNetworkError
-      authEvents.js              # redirectToAuth(event)
-      validation.js              # IPC payload validators (IpcValidationError, INVALID_PAYLOAD)
+      networkErrors.ts           # isNetworkError / throwNetworkError
+      authEvents.ts              # redirectToAuth(event)
+      validation.ts              # IPC payload validators (IpcValidationError, INVALID_PAYLOAD)
+      driveTypes.ts              # minimal Drive client/limiter structural types
       __tests__/validation.test.js
-  renderer/                      # React app (ESM, Vite)
+  renderer/                      # React app (still JS/JSX, ESM, Vite)
     app/                         # composition root only
       main.jsx  App.jsx  store.js  rootReducer.js  index.css
     features/
@@ -72,33 +75,35 @@ src/
       window/                    # TitleBar (window controls)
       ... each has index.js as public API + colocated __tests__/
     __tests__/                   # setup.js + test-utils.jsx
-  shared/
-    domain/renameOperations.mjs  # SINGLE SOURCE for filename transforms (+ test)
-    contracts/ipc.mjs            # IPC channel names + payload JSDoc types
-    lib/apiClient.mjs            # renderer adapter over globalThis.electronAPI
+  shared/                        # typed shared layer (TS consumed by Vite + esbuild)
+    domain/renameOperations.ts   # SINGLE SOURCE for filename transforms (+ test)
+    contracts/ipc.ts             # IPC channel names + payload types
+    lib/apiClient.ts             # renderer adapter over window.electronAPI
     lib/toast.js
     ui/                          # Spinner, Pagination, ErrorToastContent
+scripts/build-main.mjs           # esbuild bundle main + preload -> dist-main/
+tsconfig.node.json               # strict TS config for src/main + src/shared
 test/e2e/                        # Playwright Electron e2e specs
   app.spec.ts                    # smoke tests + mocked full rename flow
   ipcStubs.ts                    # installIpcStubs: replace main IPC handlers for deterministic flows
 playwright.config.ts             # Playwright config (testDir: test/e2e)
 ```
 
-Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e done):
-- Optional next: TypeScript migration or small cleanup of unused code.
-  Import-boundary lint + per-feature docs were intentionally skipped.
+Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e + TS main/shared + cleanup done):
+- Optional next: migrate renderer features to TS/TSX (incremental, feature by feature).
+- Import-boundary lint + per-feature docs were intentionally skipped.
 
 ## Architecture rules (do not break)
 
-1. **Rename logic lives only in `src/shared/domain/renameOperations.mjs`.**
+1. **Rename logic lives only in `src/shared/domain/renameOperations.ts`.**
    Preview (renderer) and execution (main) both call `getRenamedFileName`.
    Never re-implement replace/slice/pad, regex, or pad defaults elsewhere.
    The domain file must stay pure: no Electron, React, DOM, or Node imports.
 
-2. **IPC channel names come from `src/shared/contracts/ipc.mjs`.**
-   Never hardcode channel strings in `main.js`, `preload.js` or renderer code.
-   Payload/response shapes are documented as JSDoc typedefs in that file; keep
-   them accurate when changing an IPC surface.
+2. **IPC channel names come from `src/shared/contracts/ipc.ts`.**
+   Never hardcode channel strings in `main.ts`, `preload.ts` or renderer code.
+   Payload/response types are exported from that file; keep them accurate when
+   changing an IPC surface (both preload and main share them).
 
 3. **Renderer code is feature-first.**
    - Every renderer capability lives in `src/renderer/features/<feature>/`
@@ -119,39 +124,52 @@ Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e done):
 
 4. **Renderer code calls `apiClient` from `@shared/lib/apiClient`**, not
    `globalThis.electronAPI` directly (tests may still mock
-   `globalThis.electronAPI`). Add new bridge methods to `preload.js` and
-   `apiClient.mjs` together, and update `src/renderer/__tests__/setup.js`.
+   `globalThis.electronAPI`). Add new bridge methods to `preload.ts` and
+   `apiClient.ts` together, and update `src/renderer/__tests__/setup.js`.
 
 5. **Main-process features mirror the renderer feature-first layout.**
-   - `main.js` is bootstrap only (app lifecycle + window creation).
-   - Each capability lives in `src/main/features/<feature>/` with services as
-     factories and `*Ipc.js` registration modules. All IPC registration is wired
-     in the composition root `src/main/app/registerIpc.js`, never in `main.js`.
+   - `main.ts` is bootstrap only (app lifecycle + window creation).
+   - Each capability lives in `src/main/features/<feature>/` in TypeScript with
+     services as factories and `*Ipc.ts` registration modules. All IPC
+     registration is wired in the composition root `src/main/app/registerIpc.ts`,
+     never in `main.ts`.
    - Inject dependencies (Electron APIs, Google SDK, filesystem) into
-     services/handlers instead of importing `electron` inside feature logic, so
-     they are testable under `// @vitest-environment node` without Electron.
+     services/handlers instead of importing `electron` runtime inside feature
+     logic (type-only imports are fine), so they are testable under
+     `// @vitest-environment node` without Electron.
    - Shared main-only helpers live in `src/main/lib/` (network error mapping,
-     `redirectToAuth`, payload validation). Channel names still come from
-     `shared/contracts/ipc.mjs`.
+     `redirectToAuth`, payload validation, drive types). Channel names still
+     come from `shared/contracts/ipc.ts`.
    - **Validate IPC payloads at the main boundary.** Every renderer-supplied
      payload must pass the matching `assert*` helper in
-     `src/main/lib/validation.js` before reaching services. Invalid input
+     `src/main/lib/validation.ts` before reaching services. Invalid input
      returns the existing structured error shape (`errorCode: 'INVALID_PAYLOAD'`)
      rather than throwing.
-   - **Electron security:** `contextIsolation: true`, `nodeIntegration: false`;
-     `preload.js` exposes the whitelist via `contextBridge.exposeInMainWorld`.
-     `sandbox` stays `false` because preload needs Node `require` to load the
-     shared `.mjs` IPC contract; never access Node/Electron globals from
-     renderer code (use `apiClient`).
+   - **Electron security:** `contextIsolation: true`, `nodeIntegration: false`,
+     `sandbox: true`; `preload.ts` exposes the whitelist via
+     `contextBridge.exposeInMainWorld`. The preload is bundled by esbuild into
+     `dist-main/preload.cjs` so it may only require `electron` (never add local
+     runtime `require`/Node builtins to preload without bundling). Never access
+     Node/Electron globals from renderer code (use `apiClient`).
 
-6. **Shared modules are ESM (`.mjs`)** because the renderer is ESM. The main
-   process stays CommonJS and loads shared modules via `require(...)` (Node
-   `require(esm)`) or dynamic `import(pathToFileURL(...))`. Do not add a shared
-   file that only works under one module system.
+6. **TypeScript + build model (incremental migration).**
+   - `src/main/**/*.ts` and `src/shared/**/*.ts` are strict TypeScript
+     (`tsconfig.node.json`, `pnpm run typecheck`). Renderer features are still
+     JS/JSX and should be migrated gradually.
+   - Main and preload are bundled from TS ESM sources to CommonJS by
+     `scripts/build-main.mjs` (esbuild) into `dist-main/`; npm packages stay
+     external (resolved from node_modules), local `src/shared` TS is bundled.
+   - Shared TS modules are consumed by Vite (renderer, alias `@shared`) and
+     bundled by esbuild (main/preload). Keep `shared/domain` free of
+     Electron/Node/React imports.
+   - Use `.ts` sources, type-only imports for Electron/Google SDK types when
+     only types are needed, and never commit/rely on `dist-main/` or `dist-vite/`.
 
-7. **Packaging constraint:** `package.json` `build.files` must include every
-   runtime file the main process reads. `src/shared/**/*` is included; if you
-   add another top-level runtime folder, update that list.
+7. **Packaging constraint:** `package.json` `main` is `dist-main/main.cjs` and
+   `build.files` includes `dist-main/**/*`, `dist-vite/**/*`, `assets/**/*`,
+   `package.json`, `credentials.json`. Run `pnpm run build` before
+   packaging/e2e; update `build-main.mjs`/`build.files` if adding runtime entry
+   points.
 
 8. **Tests are required for behavior changes.**
    - Domain test: `src/shared/domain/renameOperations.test.js` (Vitest).
@@ -166,7 +184,7 @@ Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e done):
      Google OAuth/network, use `installIpcStubs` from `test/e2e/ipcStubs.ts`
      (replaces main-process `ipcMain` handlers + records calls on
      `globalThis.__e2eState`, read via `readMainE2EState`).
-   - Update `src/renderer/__tests__/setup.js` mocks whenever `preload.js` changes.
+   - Update `src/renderer/__tests__/setup.js` mocks whenever `preload.ts` changes.
 
 9. **Avoid drive-by rewrites.** Keep diffs scoped to the requested feature/bug,
    preserve existing behavior unless asked, and split file moves from logic
@@ -175,8 +193,9 @@ Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e done):
 ## Definition of done for a task
 
 - Relevant unit/component tests added or updated.
+- `pnpm run typecheck` passes (main/shared TS + e2e configs).
 - `pnpm run test:run` passes.
-- `pnpm run build` passes if renderer/main imports or config changed.
+- `pnpm run build` passes if main/renderer imports or config changed.
 - No duplicated rename transform logic, no hardcoded IPC channel strings, no
   new direct `globalThis.electronAPI` calls in renderer.
 - `build.files` updated if new runtime files are needed by packaged main.

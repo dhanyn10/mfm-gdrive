@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import executeOperationModule from '../executeOperation.js';
-import { IPC_CHANNELS } from '../../../../shared/contracts/ipc.mjs';
-
-const { createExecuteOperationHandler } = executeOperationModule;
+import { createExecuteOperationHandler } from '../executeOperation';
+import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
 
 const createEvent = () => ({
   sender: {

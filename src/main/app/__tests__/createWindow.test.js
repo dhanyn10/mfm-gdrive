@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import createWindowModule from '../createWindow.js';
-
-const { createMainWindow } = createWindowModule;
+import { createMainWindow } from '../createWindow';
 
 function createFakeBrowserWindow() {
   const instances = [];
@@ -42,7 +40,7 @@ describe('createMainWindow', () => {
         preload: baseArgs.preloadPath,
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false,
+        sandbox: true,
       },
     });
     expect(window.loadFile).toHaveBeenCalledWith(baseArgs.indexHtmlPath);

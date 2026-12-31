@@ -40,10 +40,13 @@ jobs:
       - name: Install Xvfb
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
 
+      - name: Type check main/shared TypeScript
+        run: pnpm run typecheck
+
       - name: Run unit tests
         run: pnpm run test:run
 
-      - name: Build renderer
+      - name: Build main + renderer
         run: pnpm run build
 
       - name: Run Playwright Electron e2e tests

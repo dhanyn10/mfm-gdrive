@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import driveApiModule from '../driveApi.js';
-
-const { createDriveApi } = driveApiModule;
+import { createDriveApi } from '../driveApi';
 
 function createDriveClient() {
   return {
@@ -73,27 +71,9 @@ describe('createDriveApi', () => {
 
     await expect(api.getFolders()).resolves.toBeNull();
     await expect(api.getFiles()).resolves.toBeNull();
-    await expect(api.searchFolders('x')).resolves.toBeNull();
     await expect(api.renameFile('id', 'new')).resolves.toBeNull();
     expect(client.files.list).not.toHaveBeenCalled();
     expect(client.files.update).not.toHaveBeenCalled();
-  });
-
-  it('searchFolders queries by name across folders', async () => {
-    const client = createDriveClient();
-    client.files.list.mockResolvedValue({ data: { files: [], nextPageToken: null } });
-    const { api } = createService({ client });
-
-    await api.searchFolders("my 'query'", 'page-2');
-
-    expect(client.files.list).toHaveBeenCalledWith({
-      pageSize: 50,
-      q: "name contains 'my 'query'' and mimeType='application/vnd.google-apps.folder' and trashed=false",
-      spaces: 'drive',
-      fields: 'nextPageToken, files(id, name, parents)',
-      orderBy: 'name',
-      pageToken: 'page-2',
-    });
   });
 
   it('getFiles queries non-folder files', async () => {
@@ -138,7 +118,6 @@ describe('createDriveApi', () => {
 
   it.each([
     ['getFolders', () => createService(), (api) => api.getFolders(), 'Connection failed while fetching folders.'],
-    ['searchFolders', () => createService(), (api) => api.searchFolders('x'), 'Connection failed while searching folders.'],
     ['getFiles', () => createService(), (api) => api.getFiles(), 'Connection failed while fetching files.'],
     ['renameFile', () => createService(), (api) => api.renameFile('id', 'new'), 'Connection failed while renaming file.'],
   ])('maps network errors in %s to NETWORK_ERROR', async (_name, makeService, call, context) => {

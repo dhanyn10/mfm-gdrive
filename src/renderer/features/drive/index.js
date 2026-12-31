@@ -4,7 +4,6 @@ export { default as driveReducer } from './driveSlice';
 export {
   fetchFolders,
   fetchFiles,
-  searchFolders,
   reportDriveError,
   setCurrentParentId,
   pushParentHistory,

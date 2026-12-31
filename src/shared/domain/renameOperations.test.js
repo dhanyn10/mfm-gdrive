@@ -4,7 +4,7 @@ import {
   padText,
   replaceText,
   sliceText,
-} from './renameOperations.mjs';
+} from './renameOperations';
 
 describe('renameOperations (characterization of existing behavior)', () => {
   describe('replaceText', () => {
