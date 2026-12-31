@@ -1,4 +1,5 @@
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { installIpcStubs, readMainE2EState } from './ipcStubs';
 
 /**
  * Electron smoke tests for MFM GDrive.
@@ -58,5 +59,58 @@ test.describe('MFM GDrive Electron app', () => {
     } else {
       await expect(refreshButton).toBeVisible();
     }
+  });
+
+  test('browses folders, previews, executes and undoes a rename (stubbed IPC)', async () => {
+    await installIpcStubs(electronApp);
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+
+    // Authorized main UI (stubbed check-auth -> true)
+    await expect(page.getByTestId('refresh-button')).toBeVisible();
+
+    // Folder list comes from the stubbed get-folders handler
+    const folderButton = page.locator('#folder-folder-1 button');
+    await expect(folderButton).toBeVisible();
+    await folderButton.click();
+
+    // Selecting a file triggers get-files for the chosen folder and enables Execute
+    const imageFile = page.getByRole('button', { name: 'Select file: IMG5.jpg' });
+    await expect(imageFile).toBeVisible();
+    await imageFile.click();
+
+    await page.getByRole('button', { name: 'Execute', exact: true }).click();
+    await expect(page.getByText('Execute Menu')).toBeVisible();
+
+    // Configure Pad Filename: count 3 -> live preview IMG005.jpg
+    await page.locator('#operationDropdown').click();
+    await page.getByRole('button', { name: 'Pad Filename', exact: true }).click();
+    await page.locator('#padCount').fill('3');
+    await expect(page.getByText('IMG005.jpg')).toBeVisible();
+
+    await page.getByRole('button', { name: 'RUN OPERATION' }).click();
+
+    // File list reflects the execution result and notifications were emitted
+    await expect(page.getByRole('button', { name: 'Select file: IMG005.jpg' })).toBeVisible();
+
+    const stateAfterExecute = await readMainE2EState(electronApp);
+    expect(stateAfterExecute.executeArgs).toMatchObject({
+      operation: 'pad',
+      params: { position: 'start', count: 3, char: '0' },
+    });
+    expect(stateAfterExecute.executeArgs?.files).toEqual([{ id: 'file-1', name: 'IMG5.jpg' }]);
+
+    // Undo from the notification dropdown
+    await page.getByTitle('Notifications').click();
+    await expect(page.getByText('Renamed IMG5.jpg to IMG005.jpg')).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    await expect
+      .poll(async () => (await readMainE2EState(electronApp)).undoArgs)
+      .toEqual({ fileId: 'file-1', oldName: 'IMG5.jpg' });
+
+    await expect(page.getByText('Renamed IMG5.jpg to IMG005.jpg')).toHaveCount(0);
+    // Undo triggers a refresh, so the original file name is back in the list
+    await expect(page.getByRole('button', { name: 'Select file: IMG5.jpg' })).toBeVisible();
   });
 });

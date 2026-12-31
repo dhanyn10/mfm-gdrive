@@ -79,13 +79,14 @@ src/
     lib/toast.js
     ui/                          # Spinner, Pagination, ErrorToastContent
 test/e2e/                        # Playwright Electron e2e specs
+  app.spec.ts                    # smoke tests + mocked full rename flow
+  ipcStubs.ts                    # installIpcStubs: replace main IPC handlers for deterministic flows
 playwright.config.ts             # Playwright config (testDir: test/e2e)
 ```
 
-Refactor roadmap (Phase 0–3 + Electron hardening done):
-- Optional next: TypeScript migration, expand Playwright e2e flows, or small
-  cleanup of unused code. Import-boundary lint + per-feature docs were
-  intentionally skipped.
+Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e done):
+- Optional next: TypeScript migration or small cleanup of unused code.
+  Import-boundary lint + per-feature docs were intentionally skipped.
 
 ## Architecture rules (do not break)
 
@@ -160,8 +161,11 @@ Refactor roadmap (Phase 0–3 + Electron hardening done):
      `src/renderer/features/<feature>/__tests__/*.test.(js|jsx)` using
      `src/renderer/__tests__/test-utils.jsx`. Use `createAppStore` from
      `@/app/store` when testing listener middleware reactions.
-   - E2E smoke tests: `test/e2e/*.spec.ts` using Playwright's `_electron`
-     (`pnpm run build && pnpm run test:e2e`).
+   - E2E tests: `test/e2e/*.spec.ts` using Playwright's `_electron`
+     (`pnpm run build && pnpm run test:e2e`). For deterministic UI flows without
+     Google OAuth/network, use `installIpcStubs` from `test/e2e/ipcStubs.ts`
+     (replaces main-process `ipcMain` handlers + records calls on
+     `globalThis.__e2eState`, read via `readMainE2EState`).
    - Update `src/renderer/__tests__/setup.js` mocks whenever `preload.js` changes.
 
 9. **Avoid drive-by rewrites.** Keep diffs scoped to the requested feature/bug,
