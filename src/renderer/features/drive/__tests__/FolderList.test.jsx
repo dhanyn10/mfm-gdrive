@@ -37,7 +37,7 @@ describe('FolderList Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Default mock implementation for getFolders to return our test data
-    window.electronAPI.getFolders.mockResolvedValue({ folders: testFolders, nextPageToken: null });
+    globalThis.electronAPI.getFolders.mockResolvedValue({ folders: testFolders, nextPageToken: null });
   });
 
   it('renders a list of folders', async () => {
@@ -129,7 +129,7 @@ describe('FolderList Component', () => {
 
   it('renders empty message when no folders are found', async () => {
     // Mock getFolders to return empty for this test
-    window.electronAPI.getFolders.mockResolvedValue({ folders: [], nextPageToken: null });
+    globalThis.electronAPI.getFolders.mockResolvedValue({ folders: [], nextPageToken: null });
 
     const emptyState = {
       ...initialState,

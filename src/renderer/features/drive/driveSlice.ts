@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk, createAction, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk, createAction, type PayloadAction, type UnknownAction } from '@reduxjs/toolkit';
 import { apiClient } from '@shared/lib/apiClient';
 import type { DriveFile, DriveItem, FilesResponse, FoldersResponse } from '@shared/contracts/ipc';
 
@@ -59,6 +59,31 @@ interface TimeoutError {
   errorCode: string;
 }
 
+async function runDriveRequest<TResponse extends { nextPageToken: string | null; error?: string }>(
+  request: () => Promise<TResponse | undefined> | undefined,
+  dispatch: (action: UnknownAction) => unknown,
+  { logLabel, errorMessage }: { logLabel: string; errorMessage: string }
+): Promise<TResponse | null> {
+  try {
+    const timeoutFallback = new Promise<TimeoutError>((resolve) => {
+      setTimeout(() => {
+        resolve({ error: 'Request timed out', errorCode: 'ETIMEDOUT' });
+      }, 10000);
+    });
+
+    const data = await Promise.race([request(), timeoutFallback]);
+    if (!data || data.error) {
+      if (data?.error) dispatch(reportDriveError(data as DriveErrorPayload));
+      return null;
+    }
+    return data as TResponse;
+  } catch (error) {
+    console.error(logLabel, error);
+    dispatch(reportDriveError({ error: errorMessage }));
+    return null;
+  }
+}
+
 export const fetchFolders = createAsyncThunk<FoldersResponse | null, FetchFoldersArgs>(
   'drive/fetchFolders',
   async ({ parentId, pageToken = null, append = false, customTimeout = null }, { dispatch }) => {
@@ -66,33 +91,22 @@ export const fetchFolders = createAsyncThunk<FoldersResponse | null, FetchFolder
     dispatch(setLoadingFolders(true));
 
     try {
-      const timeoutFallback = new Promise<TimeoutError>((resolve) => {
-        setTimeout(() => {
-          resolve({ error: 'Request timed out', errorCode: 'ETIMEDOUT' });
-        }, 10000);
-      });
+      const response = await runDriveRequest(
+        () => apiClient.getFolders(parentId, pageToken, customTimeout),
+        dispatch,
+        {
+          logLabel: 'Failed to fetch folders:',
+          errorMessage: 'An unexpected error occurred while fetching folders.',
+        }
+      );
+      if (!response) return null;
 
-      const data = await Promise.race([
-        apiClient.getFolders(parentId, pageToken, customTimeout),
-        timeoutFallback,
-      ]);
-
-      if (!data || data.error) {
-        if (data?.error) dispatch(reportDriveError(data as DriveErrorPayload));
-        return null;
-      }
-
-      const response = data as FoldersResponse;
       if (append) {
         dispatch(appendFolders(response));
       } else {
         dispatch(setFolders(response));
       }
       return response;
-    } catch (error) {
-      console.error('Failed to fetch folders:', error);
-      dispatch(reportDriveError({ error: 'An unexpected error occurred while fetching folders.' }));
-      return null;
     } finally {
       dispatch(setLoadingFolders(false));
     }
@@ -106,33 +120,22 @@ export const fetchFiles = createAsyncThunk<FilesResponse | null, FetchFilesArgs>
     dispatch(setLoadingFiles(true));
 
     try {
-      const timeoutFallback = new Promise<TimeoutError>((resolve) => {
-        setTimeout(() => {
-          resolve({ error: 'Request timed out', errorCode: 'ETIMEDOUT' });
-        }, 10000);
-      });
+      const response = await runDriveRequest(
+        () => apiClient.getFiles(folderId, pageToken, customTimeout),
+        dispatch,
+        {
+          logLabel: 'Failed to fetch files:',
+          errorMessage: 'An unexpected error occurred while fetching files.',
+        }
+      );
+      if (!response) return null;
 
-      const data = await Promise.race([
-        apiClient.getFiles(folderId, pageToken, customTimeout),
-        timeoutFallback,
-      ]);
-
-      if (!data || data.error) {
-        if (data?.error) dispatch(reportDriveError(data as DriveErrorPayload));
-        return null;
-      }
-
-      const response = data as FilesResponse;
       if (append) {
         dispatch(appendFiles(response));
       } else {
         dispatch(setFiles(response));
       }
       return response;
-    } catch (error) {
-      console.error('Failed to fetch files:', error);
-      dispatch(reportDriveError({ error: 'An unexpected error occurred while fetching files.' }));
-      return null;
     } finally {
       dispatch(setLoadingFiles(false));
     }

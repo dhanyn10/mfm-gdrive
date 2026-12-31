@@ -100,9 +100,7 @@ function App() {
     <div className="flex flex-col h-screen overflow-hidden bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100">
       <TitleBar />
 
-      {!isAuthorized ? (
-        <AuthView />
-      ) : (
+      {isAuthorized ? (
         <div className="flex flex-col flex-1 min-h-0">
           <Navigation />
 
@@ -139,6 +137,8 @@ function App() {
             )}
           </div>
         </div>
+      ) : (
+        <AuthView />
       )}
     </div>
   );

@@ -56,12 +56,11 @@ export type AppStore = ReturnType<typeof createAppStore>;
 export type AppDispatch = AppStore['dispatch'];
 
 // Expose store for e2e tests
-if (typeof window !== 'undefined') {
-  window.__REDUX_STORE__ = store;
+declare global {
+  // eslint-disable-next-line no-var
+  var __REDUX_STORE__: AppStore | undefined;
 }
 
-declare global {
-  interface Window {
-    __REDUX_STORE__?: AppStore;
-  }
+if (typeof globalThis !== 'undefined') {
+  globalThis.__REDUX_STORE__ = store;
 }

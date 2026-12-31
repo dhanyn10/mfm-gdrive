@@ -1,9 +1,16 @@
 import { useState, useEffect, type MouseEvent } from 'react';
 import { markAllNotificationsRead, removeNotification, setHoveredFileId, setNotificationDropdownOpen, selectNotifications } from './notificationsSlice';
+import type { NotificationType } from './notificationsSlice';
 import { triggerRefresh } from '@/features/drive';
 import { apiClient } from '@shared/lib/apiClient';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import BellIcon from '@assets/bell.svg?react';
+
+const getNotificationDotClass = (type?: NotificationType): string => {
+  if (type === 'success') return 'bg-green-500';
+  if (type === 'error') return 'bg-red-500';
+  return 'bg-blue-500';
+};
 
 function NotificationDropdown({ count }: { count: number }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -40,9 +47,15 @@ function NotificationDropdown({ count }: { count: number }) {
     }
   };
 
+  const handleHoverFile = (fileId?: string, hovered = true) => {
+    if (!fileId) return;
+    dispatch(setHoveredFileId(hovered ? fileId : null));
+  };
+
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={toggleDropdown}
         className="relative px-2 py-1 text-sm font-medium text-gray-900 bg-gray-200 rounded-lg hover:bg-gray-300 focus:outline-none dark:bg-gray-600 dark:hover:bg-gray-500 dark:text-white flex items-center justify-center min-w-[32px] min-h-[28px]"
         title="Notifications"
@@ -68,21 +81,20 @@ function NotificationDropdown({ count }: { count: number }) {
                 notifications.map((notif) => (
                   <div
                     key={notif.id}
-                    onMouseEnter={() => {
-                      if (notif.fileId) {
-                        dispatch(setHoveredFileId(notif.fileId));
-                      }
-                    }}
-                    onMouseLeave={() => {
-                      if (notif.fileId) {
-                        dispatch(setHoveredFileId(null));
-                      }
-                    }}
                     className={`p-3 text-sm border-b border-gray-100 dark:border-gray-600 ${notif.read ? 'bg-gray-50 dark:bg-gray-800' : 'bg-white dark:bg-gray-700'} transition-all duration-300 transform ${swipingOutId === notif.id ? '-translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
                   >
                     <div className="flex items-center">
-                      <span className={`w-2 h-2 rounded-full mr-2 ${notif.type === 'success' ? 'bg-green-500' : notif.type === 'error' ? 'bg-red-500' : 'bg-blue-500'}`}></span>
-                      <span className="text-gray-800 dark:text-gray-200 flex-1">{notif.message}</span>
+                      <button
+                        type="button"
+                        className="flex flex-1 items-center text-left focus:outline-none"
+                        onMouseEnter={() => handleHoverFile(notif.fileId)}
+                        onMouseLeave={() => handleHoverFile(notif.fileId, false)}
+                        onFocus={() => handleHoverFile(notif.fileId)}
+                        onBlur={() => handleHoverFile(notif.fileId, false)}
+                      >
+                        <span className={`w-2 h-2 rounded-full mr-2 ${getNotificationDotClass(notif.type)}`}></span>
+                        <span className="text-gray-800 dark:text-gray-200 flex-1">{notif.message}</span>
+                      </button>
                       {notif.fileId && notif.oldName && (
                         <button
                           type="button"
