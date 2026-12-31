@@ -5,7 +5,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 ## What this app is
 
 Electron desktop app for batch-renaming files in Google Drive (replace / slice /
-pad filename, with live preview and undo). Stack: Electron 41, React 19,
+pad filename, with live preview and undo). Stack: Electron 45, React 19,
 Redux Toolkit, Vite 6, Tailwind CSS 4, Google Drive API, Vitest, Playwright.
 
 ## Commands
