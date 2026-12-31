@@ -74,6 +74,12 @@ export default defineConfig({
       reporter: ['text', 'lcov', 'json', 'html'],
       reportsDirectory: './coverage',
       include: ['src/**/*.{ts,tsx}'],
+      thresholds: {
+        statements: 90,
+        branches: 82,
+        functions: 85,
+        lines: 90,
+      },
       exclude: [
         'src/**/__tests__/**',
         'src/**/*.test.{ts,tsx}',
