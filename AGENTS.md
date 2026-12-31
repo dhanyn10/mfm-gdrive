@@ -5,7 +5,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 ## What this app is
 
 Electron desktop app for batch-renaming files in Google Drive (replace / slice /
-pad filename, with live preview and undo). Stack: Electron 41, React 19,
+pad filename, with live preview and undo). Stack: Electron 45, React 19,
 Redux Toolkit, Vite 6, Tailwind CSS 4, Google Drive API, Vitest, Playwright.
 
 ## Commands
@@ -51,6 +51,17 @@ GitHub App integration.
 When adding generated/type-only/bootstrap files, update both Vitest coverage
 exclude lists in `vite.config.mjs` and Sonar `sonar.exclusions` /
 `sonar.coverage.exclusions` in `sonar-project.properties`.
+
+Quality gate enforcement:
+- Vitest coverage thresholds in `vite.config.mjs`: statements 90, branches 82,
+  functions 85, lines 90. `pnpm run coverage` fails below these.
+- `sonar.yml` runs `SonarSource/sonarqube-quality-gate-action` after the scan
+  (uses only `SONAR_TOKEN`); the job fails if the SonarCloud quality gate fails.
+  Steps are skipped on fork/dependabot PRs where repository secrets are absent.
+- Manual repository settings (not stored in git): protect `master` and require
+  checks `Unit Tests (Linux)`, `Unit Tests (Windows)`, `E2E Tests (Linux)`,
+  `E2E Tests (Windows)`, and `SonarCloud Scan`; set SonarCloud New Code period
+  to reference branch `master`.
 
 ## Security notes
 
@@ -131,7 +142,7 @@ scripts/build-main.mjs           # esbuild bundle main + preload -> dist-main/
 tsconfig.node.json               # strict TS config for src/main + src/shared (node)
 tsconfig.web.json                # strict TS config for renderer + shared UI/lib (DOM/JSX)
 test/e2e/                        # Playwright Electron e2e specs
-  app.spec.ts                    # smoke tests + mocked full rename flow
+  app.spec.ts                    # smoke tests + mocked pad/replace/slice + folder navigation/search flows
   ipcStubs.ts                    # installIpcStubs: replace main IPC handlers for deterministic flows
 playwright.config.ts             # Playwright config (testDir: test/e2e)
 sonar-project.properties         # SonarCloud project config (sources/tests/coverage exclusions)

@@ -80,12 +80,7 @@ test.describe('MFM GDrive Electron app', () => {
   });
 
   test('browses folders, previews, executes and undoes a rename (stubbed IPC)', async () => {
-    await installIpcStubs(electronApp);
-    await page.reload();
-    await page.waitForLoadState('domcontentloaded');
-
-    // Authorized main UI (stubbed check-auth -> true)
-    await expect(page.getByTestId('refresh-button')).toBeVisible();
+    await stubAuthorizedApp(electronApp, page);
 
     // Folder list comes from the stubbed get-folders handler
     const folderButton = page.locator('#folder-folder-1 button');
@@ -97,12 +92,8 @@ test.describe('MFM GDrive Electron app', () => {
     await expect(imageFile).toBeVisible();
     await imageFile.click();
 
-    await page.getByRole('button', { name: 'Execute', exact: true }).click();
-    await expect(page.getByText('Execute Menu')).toBeVisible();
-
-    // Configure Pad Filename: count 3 -> live preview IMG005.jpg
-    await page.locator('#operationDropdown').click();
-    await page.getByRole('button', { name: 'Pad Filename', exact: true }).click();
+    await openExecuteSidebar(page);
+    await chooseOperation(page, 'Pad Filename');
     await page.locator('#padCount').fill('3');
     await expect(page.getByText('IMG005.jpg')).toBeVisible();
 
@@ -131,4 +122,111 @@ test.describe('MFM GDrive Electron app', () => {
     // Undo triggers a refresh, so the original file name is back in the list
     await expect(page.getByRole('button', { name: 'Select file: IMG5.jpg' })).toBeVisible();
   });
+
+  test('replaces text in a filename with live preview (stubbed IPC)', async () => {
+    await stubAuthorizedApp(electronApp, page);
+    await selectFolderAndFile(page, 'folder-1', 'IMG5.jpg');
+    await openExecuteSidebar(page);
+
+    await chooseOperation(page, 'Replace Text');
+    await page.locator('#replaceTarget').fill('IMG');
+    await page.locator('#replaceWith').fill('PHOTO');
+    await expect(page.getByText('PHOTO5.jpg')).toBeVisible();
+
+    await page.getByRole('button', { name: 'RUN OPERATION' }).click();
+
+    await expect(page.getByRole('button', { name: 'Select file: PHOTO5.jpg' })).toBeVisible();
+    const state = await readMainE2EState(electronApp);
+    expect(state.executeArgs).toMatchObject({
+      operation: 'replace',
+      params: { search: 'IMG', replace: 'PHOTO' },
+    });
+  });
+
+  test('slices a filename with live preview and executes it (stubbed IPC)', async () => {
+    await stubAuthorizedApp(electronApp, page);
+    await selectFolderAndFile(page, 'folder-1', 'IMG5.jpg');
+    await openExecuteSidebar(page);
+
+    await chooseOperation(page, 'Slice Text');
+    await setRangeValue(page, '#sliceStart', 1);
+    await setRangeValue(page, '#sliceEnd', 3);
+    await expect(page.getByText('I5.jpg')).toBeVisible();
+
+    await page.getByRole('button', { name: 'RUN OPERATION' }).click();
+
+    await expect(page.getByRole('button', { name: 'Select file: I5.jpg' })).toBeVisible();
+    const state = await readMainE2EState(electronApp);
+    expect(state.executeArgs).toMatchObject({
+      operation: 'slice',
+      params: { start: 1, end: 3 },
+    });
+  });
+
+  test('navigates folder hierarchy, goes up and searches folders locally (stubbed IPC)', async () => {
+    await stubAuthorizedApp(electronApp, page);
+
+    await expect(page.locator('#folder-folder-1 button')).toBeVisible();
+    await expect(page.locator('#folder-folder-b button')).toBeVisible();
+
+    // Double-click enters the folder and loads its children
+    await page.locator('#folder-folder-1 button').dblclick();
+    await expect(page.locator('#folder-folder-2 button')).toBeVisible();
+    await expect(page.getByTitle('Go Up')).toBeVisible();
+
+    // Go Up goes back to the root folder list
+    await page.getByTitle('Go Up').click();
+    await expect(page.locator('#folder-folder-1 button')).toBeVisible();
+    await expect(page.getByTitle('Go Up')).toHaveCount(0);
+
+    // Local folder search filters only the current directory
+    await page.getByTitle('Search folders').click();
+    const searchInput = page.getByPlaceholder('Search folders...');
+    await searchInput.fill('zzz');
+    await expect(page.getByText('No matches found')).toBeVisible();
+
+    await searchInput.fill('Folder B');
+    const dropdown = searchInput.locator('..').locator('div.absolute');
+    const searchResult = dropdown.getByRole('button', { name: 'Folder B' });
+    await expect(searchResult).toBeVisible();
+    await searchResult.click();
+
+    // Selecting the search result loads files of the selected folder
+    await expect(page.getByRole('button', { name: 'Select file: notes.txt' })).toBeVisible();
+    await expect(searchInput).toHaveCount(0);
+  });
 });
+
+async function stubAuthorizedApp(electronApp: ElectronApplication, page: Page) {
+  await installIpcStubs(electronApp);
+  await page.reload();
+  await page.waitForLoadState('domcontentloaded');
+  await expect(page.getByTestId('refresh-button')).toBeVisible();
+}
+
+async function selectFolderAndFile(page: Page, folderId: string, fileName: string) {
+  await page.locator(`#folder-${folderId} button`).click();
+  const fileButton = page.getByRole('button', { name: `Select file: ${fileName}` });
+  await expect(fileButton).toBeVisible();
+  await fileButton.click();
+}
+
+async function openExecuteSidebar(page: Page) {
+  await page.getByRole('button', { name: 'Execute', exact: true }).click();
+  await expect(page.getByText('Execute Menu')).toBeVisible();
+}
+
+async function chooseOperation(page: Page, label: string) {
+  await page.locator('#operationDropdown').click();
+  await page.getByRole('button', { name: label, exact: true }).click();
+}
+
+async function setRangeValue(page: Page, selector: string, value: number) {
+  await page.locator(selector).evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, String(nextValue));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+}
