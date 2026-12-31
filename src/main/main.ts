@@ -16,7 +16,7 @@ const openMainWindow = () => createMainWindow({ BrowserWindow, ...windowConfig }
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
-(async () => {
+async function startApp() {
   await app.whenReady();
 
   registerMainIpc({
@@ -37,7 +37,12 @@ const openMainWindow = () => createMainWindow({ BrowserWindow, ...windowConfig }
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) openMainWindow();
   });
-})();
+}
+
+void startApp().catch((error) => {
+  console.error('Failed to initialize application:', error);
+  app.quit();
+});
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
