@@ -1,8 +1,8 @@
-import type { IpcMain } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/contracts/ipc';
 import type { DriveFile, DriveItem } from '../../../shared/contracts/ipc';
 import { redirectToAuth } from '../../lib/authEvents';
 import { IpcValidationError, assertDriveListRequest } from '../../lib/validation';
+import type { IpcRegistrar } from '../../lib/trustedIpc';
 
 type DriveResponseType = 'folders' | 'files';
 
@@ -89,7 +89,7 @@ export function registerDriveIpc({
   driveApi,
   logger = console,
 }: {
-  ipcMain: IpcMain;
+  ipcMain: IpcRegistrar;
   driveApi: DriveIpcApi;
   logger?: Pick<Console, 'error'>;
 }): void {

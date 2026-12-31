@@ -18,9 +18,7 @@ export interface DriveState {
   files: DriveFile[];
   nextFilesPageToken: string | null;
   searchResults: DriveItem[];
-  isSearchingFolders: boolean;
   selectedFolderId: string | null;
-  selectedFolderObj: DriveItem | { id: null } | null;
   isLoadingFolders: boolean;
   isLoadingFiles: boolean;
   selectedFileIds: string[];
@@ -154,10 +152,8 @@ const initialState: DriveState = {
   nextFilesPageToken: null,
 
   searchResults: [],
-  isSearchingFolders: false,
 
   selectedFolderId: null,
-  selectedFolderObj: null,
 
   isLoadingFolders: false,
   isLoadingFiles: false,
@@ -195,9 +191,6 @@ const driveSlice = createSlice({
     setLoadingFolders: (state, action: PayloadAction<boolean>) => {
       state.isLoadingFolders = action.payload;
     },
-    setSearchingFolders: (state, action: PayloadAction<boolean>) => {
-      state.isSearchingFolders = action.payload;
-    },
     setSearchResults: (state, action: PayloadAction<{ folders: DriveItem[] }>) => {
       state.searchResults = action.payload.folders;
     },
@@ -217,7 +210,6 @@ const driveSlice = createSlice({
     },
     selectFolder: (state, action: PayloadAction<DriveItem | { id: null }>) => {
       state.selectedFolderId = action.payload.id;
-      state.selectedFolderObj = action.payload;
       state.currentPage = 1; // Reset page on folder change
       state.selectedFileIds = []; // Reset selection on folder change
       if (action.payload.id) {
@@ -288,7 +280,6 @@ export const {
   pushParentHistory,
   popParentHistory,
   setLoadingFolders,
-  setSearchingFolders,
   setSearchResults,
   setFolders,
   appendFolders,
@@ -313,9 +304,7 @@ export const selectNextFoldersPageToken = (state: DriveRootState) => state.drive
 export const selectFiles = (state: DriveRootState) => state.drive.files;
 export const selectNextFilesPageToken = (state: DriveRootState) => state.drive.nextFilesPageToken;
 export const selectSearchResults = (state: DriveRootState) => state.drive.searchResults;
-export const selectIsSearchingFolders = (state: DriveRootState) => state.drive.isSearchingFolders;
 export const selectSelectedFolderId = (state: DriveRootState) => state.drive.selectedFolderId;
-export const selectSelectedFolderObj = (state: DriveRootState) => state.drive.selectedFolderObj;
 export const selectIsLoadingFolders = (state: DriveRootState) => state.drive.isLoadingFolders;
 export const selectIsLoadingFiles = (state: DriveRootState) => state.drive.isLoadingFiles;
 export const selectSelectedFileIds = (state: DriveRootState) => state.drive.selectedFileIds;

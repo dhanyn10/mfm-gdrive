@@ -40,6 +40,25 @@ When adding generated/type-only/bootstrap files, update both Vitest coverage
 exclude lists in `vite.config.mjs` and Sonar `sonar.exclusions` /
 `sonar.coverage.exclusions` in `sonar-project.properties`.
 
+## Security notes
+
+- **CSP:** production `index.html` uses strict CSP (`script-src 'self'`, no
+  `unsafe-inline`/`unsafe-eval`; `style-src-attr 'unsafe-inline'` for React
+  inline styles). Vite dev only gets a relaxed CSP via the `dev-csp` plugin in
+  `vite.config.mjs` (React Refresh preamble + HMR websocket).
+- **IPC sender validation:** all IPC handlers are registered through
+  `createTrustedIpcRegistrar` + `createSenderValidator` in
+  `src/main/app/registerIpc.ts`; only the Vite dev origin (dev) or file URLs
+  under the built `dist-vite` directory (production) are trusted. Untrusted
+  invoke requests reject, untrusted events are ignored and logged.
+- **OAuth token storage:** refresh token in `userData/token.json` is encrypted
+  with Electron `safeStorage` when available (legacy plaintext token files stay
+  readable). `credentials.json` is the Google OAuth installed-app client config
+  shipped with the desktop app (token.json is gitignored; rotate the client
+  secret in Google Cloud Console if it is ever treated as sensitive).
+- **Supply chain:** GitHub Actions in `.github/workflows/ci.yml` are pinned to
+  full commit SHAs with version comments; update both together.
+
 ## Repository map (TypeScript everywhere; tests still JS/JSX)
 
 ```text
@@ -53,8 +72,8 @@ src/
       __tests__/createWindow.test.js
     features/
       auth/
-        authService.ts           # token load/save + OAuth authorize (injectable deps)
-        authIpc.ts               # check-auth/authorize/user-data-path IPC handlers
+        authService.ts           # token load/save (+ safeStorage encryption) + OAuth authorize
+        authIpc.ts               # check-auth/authorize IPC handlers
         __tests__/
       drive/
         driveApi.ts              # Google Drive API adapter factory (folders/files/rename)
@@ -72,8 +91,10 @@ src/
       networkErrors.ts           # isNetworkError / throwNetworkError
       authEvents.ts              # redirectToAuth(event)
       validation.ts              # IPC payload validators (IpcValidationError, INVALID_PAYLOAD)
+      ipcSender.ts               # createSenderValidator (trusted renderer frame check)
+      trustedIpc.ts              # createTrustedIpcRegistrar (guards ipcMain.handle/on)
       driveTypes.ts              # minimal Drive client/limiter structural types
-      __tests__/validation.test.js
+      __tests__/
   renderer/                      # React app (TypeScript/TSX, ESM, Vite)
     app/                         # composition root only
       main.tsx  App.tsx  store.ts  rootReducer.ts  hooks.ts  index.css
@@ -167,7 +188,9 @@ Refactor roadmap complete (Phase 0–3 + Electron hardening + expanded e2e + ful
      `contextBridge.exposeInMainWorld`. The preload is bundled by esbuild into
      `dist-main/preload.cjs` so it may only require `electron` (never add local
      runtime `require`/Node builtins to preload without bundling). Never access
-     Node/Electron globals from renderer code (use `apiClient`).
+     Node/Electron globals from renderer code (use `apiClient`). All handlers
+     must be registered through the trusted IPC registrar created in
+     `registerMainIpc` (sender frame validation); see Security notes.
 
 6. **TypeScript + build model.**
    - All app source is strict TypeScript: main/shared node code via

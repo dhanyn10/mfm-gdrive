@@ -32,7 +32,6 @@ const subscribeNoArg = (channel: string, callback: () => void) => {
 
 // Expose a limited set of IPC functions to the renderer process.
 const electronAPI: ElectronAPI = {
-  getUserDataPath: () => ipcRenderer.invoke(IPC_CHANNELS.getUserDataPath),
   checkAuth: () => ipcRenderer.invoke(IPC_CHANNELS.checkAuth),
   authorize: () => ipcRenderer.send(IPC_CHANNELS.authorize),
   getFolders: (parentId, pageToken, customTimeout) =>

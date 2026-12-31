@@ -20,7 +20,6 @@ function register(overrides = {}) {
   const deps = {
     ipcMain,
     authorize: vi.fn().mockResolvedValue(null),
-    getUserDataPath: () => '/user-data',
     logger,
     ...overrides,
   };
@@ -29,12 +28,6 @@ function register(overrides = {}) {
 }
 
 describe('registerAuthIpc', () => {
-  it('registers app path handlers', () => {
-    const { ipcMain } = register();
-
-    expect(ipcMain.handlers.get(IPC_CHANNELS.getUserDataPath)()).toBe('/user-data');
-  });
-
   it('checkAuth returns whether authorize produced a client', async () => {
     const authorize = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ files: {} });
     const { ipcMain } = register({ authorize });

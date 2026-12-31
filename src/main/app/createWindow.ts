@@ -39,9 +39,9 @@ export function createMainWindow({
 
   // Load the UI
   if (devServerUrl) {
-    mainWindow.loadURL(devServerUrl);
+    void mainWindow.loadURL(devServerUrl);
   } else {
-    mainWindow.loadFile(indexHtmlPath);
+    void mainWindow.loadFile(indexHtmlPath);
   }
 
   return mainWindow;

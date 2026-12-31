@@ -47,7 +47,6 @@ describe('apiClient', () => {
     delete globalThis.electronAPI;
 
     expect(apiClient.checkAuth()).toBeUndefined();
-    expect(apiClient.getUserDataPath()).toBeUndefined();
     const unsubscribe = apiClient.onUpdateStatus(() => {});
     expect(unsubscribe).toBeTypeOf('function');
     expect(() => unsubscribe()).not.toThrow();

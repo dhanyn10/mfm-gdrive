@@ -40,11 +40,25 @@ export interface FsPromisesLike {
   writeFile(filePath: string, data: string): Promise<void>;
 }
 
+export interface SafeStorageLike {
+  isEncryptionAvailable(): boolean;
+  encryptString(plainText: string): Buffer;
+  decryptString(encrypted: Buffer): string;
+}
+
 export interface AuthServiceDeps {
   google: GoogleLike;
   localAuth: LocalAuthLike;
   paths: AuthServicePaths;
   fsPromises?: FsPromisesLike;
+  safeStorage?: SafeStorageLike;
+}
+
+const ENCRYPTED_ENCODING = 'safeStorage';
+
+interface EncryptedTokenEnvelope {
+  encoding: typeof ENCRYPTED_ENCODING;
+  data: string;
 }
 
 /**
@@ -58,12 +72,29 @@ export function createAuthService({
   localAuth,
   paths,
   fsPromises,
+  safeStorage,
 }: AuthServiceDeps) {
   const { tokenPath, localTokenPath, credentialsPath } = paths;
   const readFile = (filePath: string) =>
     fsPromises ? fsPromises.readFile(filePath) : fs.promises.readFile(filePath);
   const writeFile = (filePath: string, data: string) =>
     fsPromises ? fsPromises.writeFile(filePath, data) : fs.promises.writeFile(filePath, data);
+
+  function decodeTokenFile(raw: string | Buffer): unknown {
+    const parsed = JSON.parse(raw.toString()) as unknown;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      (parsed as Partial<EncryptedTokenEnvelope>).encoding === ENCRYPTED_ENCODING
+    ) {
+      const { data } = parsed as EncryptedTokenEnvelope;
+      if (!safeStorage || typeof data !== 'string') {
+        throw new Error('Encrypted token cannot be decoded');
+      }
+      return JSON.parse(safeStorage.decryptString(Buffer.from(data, 'base64')));
+    }
+    return parsed;
+  }
 
   async function loadSavedCredentialsIfExist(): Promise<unknown> {
     const content = await readFile(localTokenPath).catch(() => {
@@ -72,7 +103,7 @@ export function createAuthService({
 
     if (content) {
       return Promise.resolve(content)
-        .then((raw) => JSON.parse(raw.toString()))
+        .then((raw) => decodeTokenFile(raw))
         .then((credentials) => google.auth.fromJSON(credentials))
         .catch(() => null);
     }
@@ -89,7 +120,15 @@ export function createAuthService({
       client_secret: key.client_secret,
       refresh_token: client.credentials?.refresh_token,
     });
-    await writeFile(tokenPath, payload);
+    let fileContent = payload;
+    if (safeStorage?.isEncryptionAvailable()) {
+      const encrypted = safeStorage.encryptString(payload);
+      fileContent = JSON.stringify({
+        encoding: ENCRYPTED_ENCODING,
+        data: encrypted.toString('base64'),
+      } satisfies EncryptedTokenEnvelope);
+    }
+    await writeFile(tokenPath, fileContent);
   }
 
   /**

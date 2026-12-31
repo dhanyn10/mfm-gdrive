@@ -1,9 +1,10 @@
-import type { BrowserWindow as ElectronBrowserWindow, IpcMain, Menu as ElectronMenu } from 'electron';
+import type { BrowserWindow as ElectronBrowserWindow, Menu as ElectronMenu } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/contracts/ipc';
 import { assertShowSubmenuRequest } from '../../lib/validation';
+import type { IpcRegistrar } from '../../lib/trustedIpc';
 
 export interface RegisterWindowIpcDeps {
-  ipcMain: IpcMain;
+  ipcMain: IpcRegistrar;
   BrowserWindow: typeof ElectronBrowserWindow;
   Menu: typeof ElectronMenu;
   menuTemplates: Record<string, Electron.MenuItemConstructorOptions[]>;

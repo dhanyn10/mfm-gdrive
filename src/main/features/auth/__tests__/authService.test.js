@@ -138,6 +138,82 @@ describe('createAuthService', () => {
     expect(fsPromises.writeFile).not.toHaveBeenCalled();
   });
 
+  it('encrypts the refresh token with safeStorage and decrypts it when loading', async () => {
+    const google = createFakeGoogle();
+    const fsPromises = createFakeFs({ [PATHS.credentialsPath]: CREDENTIALS_FILE });
+    const safeStorage = {
+      isEncryptionAvailable: vi.fn(() => true),
+      encryptString: vi.fn((text) => Buffer.from(`enc:${text}`)),
+      decryptString: vi.fn((buffer) => buffer.toString().replace(/^enc:/, '')),
+    };
+    const localAuth = {
+      authenticate: vi.fn().mockResolvedValue({ credentials: { refresh_token: 'secret-refresh' } }),
+    };
+    const service = createAuthService({ google, localAuth, paths: PATHS, fsPromises, safeStorage });
+
+    await service.authorize({});
+
+    const stored = fsPromises.store[PATHS.tokenPath];
+    expect(stored).not.toContain('secret-refresh');
+    expect(JSON.parse(stored)).toMatchObject({ encoding: 'safeStorage' });
+
+    const reloadGoogle = createFakeGoogle();
+    const reloadService = createAuthService({
+      google: reloadGoogle,
+      localAuth: { authenticate: vi.fn() },
+      paths: PATHS,
+      fsPromises,
+      safeStorage,
+    });
+    const client = await reloadService.authorize(null);
+
+    expect(safeStorage.decryptString).toHaveBeenCalled();
+    expect(reloadGoogle.auth.fromJSON).toHaveBeenCalledWith(
+      expect.objectContaining({ refresh_token: 'secret-refresh' })
+    );
+    expect(client).toBeTruthy();
+  });
+
+  it('writes plaintext when safeStorage encryption is unavailable', async () => {
+    const google = createFakeGoogle();
+    const fsPromises = createFakeFs({ [PATHS.credentialsPath]: CREDENTIALS_FILE });
+    const safeStorage = {
+      isEncryptionAvailable: vi.fn(() => false),
+      encryptString: vi.fn(),
+      decryptString: vi.fn(),
+    };
+    const localAuth = {
+      authenticate: vi.fn().mockResolvedValue({ credentials: { refresh_token: 'plain-refresh' } }),
+    };
+    const service = createAuthService({ google, localAuth, paths: PATHS, fsPromises, safeStorage });
+
+    await service.authorize({});
+
+    expect(safeStorage.encryptString).not.toHaveBeenCalled();
+    expect(JSON.parse(fsPromises.store[PATHS.tokenPath])).toMatchObject({
+      type: 'authorized_user',
+      refresh_token: 'plain-refresh',
+    });
+  });
+
+  it('returns null when an encrypted token cannot be decoded without safeStorage', async () => {
+    const google = createFakeGoogle();
+    const encrypted = JSON.stringify({
+      encoding: 'safeStorage',
+      data: Buffer.from('enc:token').toString('base64'),
+    });
+    const fsPromises = createFakeFs({ [PATHS.tokenPath]: encrypted });
+    const { authorize } = createAuthService({
+      google,
+      localAuth: { authenticate: vi.fn() },
+      paths: PATHS,
+      fsPromises,
+    });
+
+    await expect(authorize(null)).resolves.toBeNull();
+    expect(google.auth.fromJSON).not.toHaveBeenCalled();
+  });
+
   it('maps network errors during authentication to NETWORK_ERROR', async () => {
     const google = createFakeGoogle();
     const fsPromises = createFakeFs({ [PATHS.credentialsPath]: CREDENTIALS_FILE });

@@ -1,25 +1,21 @@
-import type { IpcMain } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/contracts/ipc';
 import { redirectToAuth } from '../../lib/authEvents';
+import type { IpcRegistrar } from '../../lib/trustedIpc';
 
 export interface RegisterAuthIpcDeps {
-  ipcMain: IpcMain;
+  ipcMain: IpcRegistrar;
   authorize: (event: unknown) => Promise<unknown>;
-  getUserDataPath: () => string;
   logger?: Pick<Console, 'error'>;
 }
 
 /**
- * Register auth + app path IPC handlers.
+ * Register auth IPC handlers.
  */
 export function registerAuthIpc({
   ipcMain,
   authorize,
-  getUserDataPath,
   logger = console,
 }: RegisterAuthIpcDeps): void {
-  ipcMain.handle(IPC_CHANNELS.getUserDataPath, () => getUserDataPath());
-
   ipcMain.handle(IPC_CHANNELS.checkAuth, async () => {
     const client = await authorize(null);
     return !!client;

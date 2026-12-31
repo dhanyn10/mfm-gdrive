@@ -50,7 +50,7 @@ function App() {
       }
     };
 
-    checkAuth();
+    void checkAuth();
 
     // Setup global listeners (auth status updates, notifications from main)
     let removeUpdateStatus: (() => void) | undefined;

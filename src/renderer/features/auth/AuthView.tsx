@@ -2,7 +2,7 @@ import GoogleDriveIcon from '@assets/google-drive.svg?react';
 import { apiClient } from '@shared/lib/apiClient';
 
 function AuthView() {
-  const handleAuthorize = async () => {
+  const handleAuthorize = () => {
     // The main process will handle opening the OAuth window and triggering onAuthSuccess
     apiClient.authorize();
   };
