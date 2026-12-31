@@ -8,11 +8,36 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+// Vite dev injects an inline React Refresh preamble and uses an HMR websocket.
+// Only relax the CSP while serving in dev; production keeps the strict meta CSP.
+const DEV_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self' ws://localhost:5173",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join('; ');
+
+const devCsp = () => ({
+  name: 'dev-csp',
+  apply: 'serve',
+  transformIndexHtml(html) {
+    return html.replace(
+      /<meta http-equiv="Content-Security-Policy" content="[^"]*">/,
+      `<meta http-equiv="Content-Security-Policy" content="${DEV_CSP}">`
+    );
+  },
+});
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    devCsp(),
     svgr({
       include: '**/*.svg?react'
     })

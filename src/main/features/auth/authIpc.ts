@@ -1,9 +1,9 @@
-import type { IpcMain } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/contracts/ipc';
 import { redirectToAuth } from '../../lib/authEvents';
+import type { IpcRegistrar } from '../../lib/trustedIpc';
 
 export interface RegisterAuthIpcDeps {
-  ipcMain: IpcMain;
+  ipcMain: IpcRegistrar;
   authorize: (event: unknown) => Promise<unknown>;
   logger?: Pick<Console, 'error'>;
 }

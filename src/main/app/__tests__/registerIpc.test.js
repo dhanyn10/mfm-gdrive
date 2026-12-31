@@ -1,4 +1,6 @@
 // @vitest-environment node
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@google-cloud/local-auth', () => ({
@@ -73,12 +75,19 @@ describe('main composition root (registerIpc)', () => {
     const shell = { openExternal: vi.fn().mockResolvedValue(undefined) };
     const app = createFakeApp();
 
+    const indexHtmlPath = path.resolve('dist-vite/index.html');
+    const trustedEvent = {
+      sender: {},
+      senderFrame: { url: pathToFileURL(indexHtmlPath).href },
+    };
+
     registerMainIpc({
       ipcMain,
       BrowserWindow,
       Menu,
       shell,
       app,
+      indexHtmlPath,
       logger: { error: vi.fn() },
     });
 
@@ -99,12 +108,20 @@ describe('main composition root (registerIpc)', () => {
       IPC_CHANNELS.showSubmenu,
     ].forEach((channel) => expect(listeners.has(channel)).toBe(true));
 
-    listeners.get(IPC_CHANNELS.showSubmenu)({ sender: {} }, 'Help', 5, 6);
+    listeners.get(IPC_CHANNELS.showSubmenu)(trustedEvent, 'Help', 5, 6);
     expect(Menu.buildFromTemplate).toHaveBeenCalledTimes(1);
     const template = Menu.buildFromTemplate.mock.calls[0][0];
     const helpItem = template.find((item) => item.label === 'Learn More');
     await helpItem.click();
     expect(shell.openExternal).toHaveBeenCalledWith('https://electronjs.org');
     expect(popup).toHaveBeenCalledWith({ window, x: 5, y: 6 });
+
+    listeners.get(IPC_CHANNELS.showSubmenu)(
+      { sender: {}, senderFrame: { url: 'https://evil.example/' } },
+      'File',
+      0,
+      0
+    );
+    expect(Menu.buildFromTemplate).toHaveBeenCalledTimes(1);
   });
 });

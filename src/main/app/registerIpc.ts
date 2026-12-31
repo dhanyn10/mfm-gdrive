@@ -9,19 +9,27 @@ import type {
 import { authenticate } from '@google-cloud/local-auth';
 import { google } from 'googleapis';
 import { createAuthService } from '../features/auth/authService';
-import type { GoogleLike, LocalAuthLike } from '../features/auth/authService';
+import type { GoogleLike, LocalAuthLike, SafeStorageLike } from '../features/auth/authService';
 import { registerAuthIpc } from '../features/auth/authIpc';
 import { createDriveApi } from '../features/drive/driveApi';
 import { registerDriveIpc } from '../features/drive/driveIpc';
 import { registerRenameIpc } from '../features/rename/renameIpc';
 import { registerWindowIpc } from '../features/window/windowIpc';
 import { createMenuTemplates } from '../features/window/menuTemplates';
+import { createSenderValidator } from '../lib/ipcSender';
+import { createTrustedIpcRegistrar } from '../lib/trustedIpc';
 
 /**
  * Build the main-process services using real Electron app paths and the Google
  * API SDK. Kept in the composition root so feature modules stay testable.
  */
-export function createMainServices({ app }: { app: App }) {
+export function createMainServices({
+  app,
+  safeStorage,
+}: {
+  app: App;
+  safeStorage?: SafeStorageLike;
+}) {
   // Set global timeout for Google APIs
   google.options({ timeout: 10000 });
 
@@ -37,6 +45,7 @@ export function createMainServices({ app }: { app: App }) {
       localTokenPath: path.join(localTokenBasePath, 'token.json'),
       credentialsPath: path.join(app.getAppPath(), 'credentials.json'),
     },
+    safeStorage,
   });
 
   const driveApi = createDriveApi({
@@ -55,6 +64,9 @@ export interface RegisterMainIpcDeps {
   Menu: typeof ElectronMenu;
   shell: Shell;
   app: App;
+  indexHtmlPath: string;
+  devServerUrl?: string;
+  safeStorage?: SafeStorageLike;
   logger?: Pick<Console, 'error'>;
 }
 
@@ -67,30 +79,39 @@ export function registerMainIpc({
   Menu,
   shell,
   app,
+  indexHtmlPath,
+  devServerUrl,
+  safeStorage,
   logger = console,
 }: RegisterMainIpcDeps): void {
-  const { authService, driveApi } = createMainServices({ app });
+  const { authService, driveApi } = createMainServices({ app, safeStorage });
+
+  const trustedIpc = createTrustedIpcRegistrar({
+    ipcMain,
+    isTrustedSender: createSenderValidator({ devServerUrl, indexHtmlPath }),
+    logger,
+  });
 
   registerAuthIpc({
-    ipcMain,
+    ipcMain: trustedIpc,
     authorize: authService.authorize,
     logger,
   });
 
   registerDriveIpc({
-    ipcMain,
+    ipcMain: trustedIpc,
     driveApi,
     logger,
   });
 
   registerRenameIpc({
-    ipcMain,
+    ipcMain: trustedIpc,
     renameFile: driveApi.renameFile,
     logger,
   });
 
   registerWindowIpc({
-    ipcMain,
+    ipcMain: trustedIpc,
     BrowserWindow,
     Menu,
     menuTemplates: createMenuTemplates({

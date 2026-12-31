@@ -44,16 +44,24 @@ test.describe('MFM GDrive Electron app', () => {
         require?: unknown;
         process?: unknown;
       };
+      const csp =
+        document
+          .querySelector('meta[http-equiv="Content-Security-Policy"]')
+          ?.getAttribute('content') ?? '';
       return {
         hasBridge: typeof g.electronAPI?.checkAuth === 'function',
         hasRequire: typeof g.require === 'function',
         hasProcess: typeof g.process !== 'undefined',
+        csp,
       };
     });
 
     expect(globals.hasBridge).toBe(true);
     expect(globals.hasRequire).toBe(false);
     expect(globals.hasProcess).toBe(false);
+    expect(globals.csp).toContain("script-src 'self'");
+    expect(globals.csp).not.toMatch(/unsafe-eval/);
+    expect(globals.csp).not.toMatch(/script-src[^;]*unsafe-inline/);
   });
 
   test('shows the auth view or the main navigation (refresh button)', async () => {

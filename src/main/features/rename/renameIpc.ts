@@ -1,7 +1,7 @@
-import type { IpcMain } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/contracts/ipc';
 import { createExecuteOperationHandler } from './executeOperation';
 import { assertUndoRenameRequest } from '../../lib/validation';
+import type { IpcRegistrar } from '../../lib/trustedIpc';
 
 interface IpcEventLike {
   sender: {
@@ -46,16 +46,10 @@ export function registerRenameIpc({
   renameFile,
   logger = console,
 }: {
-  ipcMain: IpcMain;
+  ipcMain: IpcRegistrar;
   renameFile: (fileId: string, newName: string) => Promise<unknown>;
   logger?: Pick<Console, 'error'>;
 }): void {
-  ipcMain.handle(
-    IPC_CHANNELS.executeOperation,
-    createExecuteOperationHandler({ renameFile }) as Parameters<IpcMain['handle']>[1]
-  );
-  ipcMain.handle(
-    IPC_CHANNELS.undoRename,
-    createUndoRenameHandler({ renameFile, logger }) as Parameters<IpcMain['handle']>[1]
-  );
+  ipcMain.handle(IPC_CHANNELS.executeOperation, createExecuteOperationHandler({ renameFile }));
+  ipcMain.handle(IPC_CHANNELS.undoRename, createUndoRenameHandler({ renameFile, logger }));
 }

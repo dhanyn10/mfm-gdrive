@@ -1,6 +1,6 @@
 // main.ts
 // Bootstrap / composition entry for the Electron main process.
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, safeStorage, shell } from 'electron';
 import * as path from 'node:path';
 import { createMainWindow } from './app/createWindow';
 import { registerMainIpc } from './app/registerIpc';
@@ -19,7 +19,16 @@ const openMainWindow = () => createMainWindow({ BrowserWindow, ...windowConfig }
 (async () => {
   await app.whenReady();
 
-  registerMainIpc({ ipcMain, BrowserWindow, Menu, shell, app });
+  registerMainIpc({
+    ipcMain,
+    BrowserWindow,
+    Menu,
+    shell,
+    app,
+    indexHtmlPath: windowConfig.indexHtmlPath,
+    devServerUrl: windowConfig.devServerUrl,
+    safeStorage,
+  });
 
   openMainWindow();
 
