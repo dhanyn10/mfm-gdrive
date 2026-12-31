@@ -1,4 +1,4 @@
-import GoogleDriveIcon from '../../../assets/google-drive.svg?react';
+import GoogleDriveIcon from '@assets/google-drive.svg?react';
 import { apiClient } from '@shared/lib/apiClient';
 
 function AuthView() {

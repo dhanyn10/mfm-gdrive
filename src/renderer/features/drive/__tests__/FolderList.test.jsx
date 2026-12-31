@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, within, waitFor } from '../../__tests__/test-utils';
+import { render, screen, fireEvent, within, waitFor } from '../../../__tests__/test-utils';
 import FolderList from '../FolderList';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 

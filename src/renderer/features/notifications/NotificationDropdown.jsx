@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { markAllNotificationsRead, removeNotification, setHoveredFileId, setNotificationDropdownOpen } from '../store/uiSlice';
-import { triggerRefresh } from '../store/driveSlice';
+import { markAllNotificationsRead, removeNotification, setHoveredFileId, setNotificationDropdownOpen, selectNotifications } from './notificationsSlice';
+import { triggerRefresh } from '@/features/drive';
 import { apiClient } from '@shared/lib/apiClient';
-import BellIcon from '../../../assets/bell.svg?react';
+import BellIcon from '@assets/bell.svg?react';
 
 function NotificationDropdown({ count }) {
   const [isOpen, setIsOpen] = useState(false);
   const [swipingOutId, setSwipingOutId] = useState(null);
-  const notifications = useSelector(state => state.ui.notifications);
+  const notifications = useSelector(selectNotifications);
   const dispatch = useDispatch();
 
   useEffect(() => {

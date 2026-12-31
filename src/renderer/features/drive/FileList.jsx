@@ -7,16 +7,32 @@ import {
   selectFileRange,
   clearAllSelections,
   setPage
-} from '../store/driveSlice';
-import { toggleExecute } from '../store/uiSlice';
-import { Spinner } from './common/Spinner';
-import Pagination from './common/Pagination';
+} from './driveSlice';
+import { Spinner } from '@shared/ui/Spinner';
+import Pagination from '@shared/ui/Pagination';
 import { getRenamedFileName } from '@shared/domain/renameOperations.mjs';
-import GoogleDriveIcon from '../../../assets/google-drive.svg?react';
-import CheckSquareIcon from '../../../assets/check-square.svg?react';
-import MinusSquareIcon from '../../../assets/minus-square.svg?react';
+import GoogleDriveIcon from '@assets/google-drive.svg?react';
+import CheckSquareIcon from '@assets/check-square.svg?react';
+import MinusSquareIcon from '@assets/minus-square.svg?react';
 
-function FileList() {
+const DEFAULT_SLICE_PREVIEW = { active: false, start: 0, end: 0 };
+const DEFAULT_OPERATION_PREVIEW = { active: false, type: '', params: {} };
+
+/**
+ * File list of the selected folder.
+ *
+ * Cross-feature UI state (rename preview, notification hover, execute sidebar
+ * visibility) is passed in by the composition root (`app/App.jsx`) so the drive
+ * feature does not import other features directly.
+ */
+function FileList({
+  slicePreview = DEFAULT_SLICE_PREVIEW,
+  operationPreview = DEFAULT_OPERATION_PREVIEW,
+  isNotificationDropdownOpen = false,
+  hoveredFileId = null,
+  isExecuteSidebarOpen = false,
+  onOpenExecute = () => {},
+}) {
   const dispatch = useDispatch();
   const [lastSelectedIndex, setLastSelectedIndex] = useState(null);
   const selectedFolderId = useSelector(state => state.drive.selectedFolderId);
@@ -29,11 +45,6 @@ function FileList() {
   const currentPage = useSelector(state => state.drive.currentPage);
   const itemsPerPage = useSelector(state => state.drive.itemsPerPage);
   const refreshTrigger = useSelector(state => state.drive.refreshTrigger);
-  const slicePreview = useSelector(state => state.ui.slicePreview);
-  const operationPreview = useSelector(state => state.ui.operationPreview);
-  const isNotificationDropdownOpen = useSelector(state => state.ui.isNotificationDropdownOpen);
-  const hoveredFileId = useSelector(state => state.ui.hoveredFileId);
-  const isExecuteSidebarOpen = useSelector(state => state.ui.isExecuteSidebarOpen);
 
   const totalPages = Math.ceil(files.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -241,7 +252,7 @@ function FileList() {
           </div>
           {hasSelections && !isExecuteSidebarOpen && (
             <button
-              onClick={() => dispatch(toggleExecute())}
+              onClick={onOpenExecute}
               type="button"
               className="px-3 py-1.5 text-sm font-medium text-white bg-blue-700 border border-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 focus:outline-none dark:focus:ring-blue-800"
             >

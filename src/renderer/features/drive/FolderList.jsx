@@ -1,16 +1,17 @@
 import { useEffect, useState, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { selectFolder, setCurrentParentId, pushParentHistory, popParentHistory, fetchFolders, setSearchResults } from '../store/driveSlice';
-import { Spinner } from './common/Spinner';
-import LevelUpIcon from '../../../assets/level-up-alt.svg?react';
-import FolderIcon from '../../../assets/folder.svg?react';
+import { selectFolder, setCurrentParentId, pushParentHistory, popParentHistory, fetchFolders, setSearchResults } from './driveSlice';
+import { selectIsAuthorized } from '@/features/auth';
+import { Spinner } from '@shared/ui/Spinner';
+import LevelUpIcon from '@assets/level-up-alt.svg?react';
+import FolderIcon from '@assets/folder.svg?react';
 
 function FolderList() {
   const dispatch = useDispatch();
   const folders = useSelector(state => state.drive.folders);
   const isLoading = useSelector(state => state.drive.isLoadingFolders);
   const selectedFolderId = useSelector(state => state.drive.selectedFolderId);
-  const isAuthorized = useSelector(state => state.auth.isAuthorized);
+  const isAuthorized = useSelector(selectIsAuthorized);
   // Removed folderCache as per user request to stick to current directory
 
   const currentParentId = useSelector(state => state.drive.currentParentId);

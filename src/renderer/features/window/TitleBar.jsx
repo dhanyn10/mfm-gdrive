@@ -1,7 +1,7 @@
-import MinusIcon from '../../../assets/minus.svg?react';
-import SquareIcon from '../../../assets/square.svg?react';
-import TimesIcon from '../../../assets/times.svg?react';
-import appIcon from '../../../assets/icon.png';
+import MinusIcon from '@assets/minus.svg?react';
+import SquareIcon from '@assets/square.svg?react';
+import TimesIcon from '@assets/times.svg?react';
+import appIcon from '@assets/icon.png';
 import { apiClient } from '@shared/lib/apiClient';
 
 function TitleBar() {

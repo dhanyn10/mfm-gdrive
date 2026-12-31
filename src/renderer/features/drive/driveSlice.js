@@ -1,37 +1,14 @@
-import { createElement } from 'react';
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { addNotification } from './uiSlice';
-import { showToast } from '../utils/toast';
-import ErrorToastContent from '../components/common/ErrorToastContent';
+import { createSlice, createAsyncThunk, createAction } from '@reduxjs/toolkit';
 import { apiClient } from '@shared/lib/apiClient';
 
 const ITEMS_PER_PAGE = 20;
 
 /**
- * Common error handler for Google Drive API responses.
- * Detects network errors, authorization issues, and general errors.
- * Returns true if an error was handled.
+ * Error event emitted by the drive data layer. Presentation (toast or
+ * notification) is handled by the notifications feature via a listener in
+ * `app/store.js`, keeping this slice free of UI side effects.
  */
-const handleDriveError = (data, dispatch) => {
-  if (!data?.error) return false;
-
-  if (data.errorCode === 'ETIMEDOUT' || data.errorCode === 'NETWORK_ERROR') {
-    showToast({
-      component: createElement(ErrorToastContent, { error: data.error }),
-      duration: 10000,
-      close: true,
-      gravity: "bottom",
-      position: "right",
-      className: "error-toast"
-    });
-  } else if (data.authorized === false) {
-    // Silently handled by onAuthRequired listener or check-auth
-    return true;
-  } else {
-    dispatch(addNotification({ message: data.error, type: 'error' }));
-  }
-  return true;
-};
+export const reportDriveError = createAction('drive/reportDriveError');
 
 export const fetchFolders = createAsyncThunk(
   'drive/fetchFolders',
@@ -51,7 +28,8 @@ export const fetchFolders = createAsyncThunk(
         timeoutFallback
       ]);
 
-      if (!data || handleDriveError(data, dispatch)) {
+      if (!data || data.error) {
+        if (data?.error) dispatch(reportDriveError(data));
         return null;
       }
 
@@ -63,7 +41,7 @@ export const fetchFolders = createAsyncThunk(
       return data;
     } catch (error) {
       console.error("Failed to fetch folders:", error);
-      dispatch(addNotification({ message: "An unexpected error occurred while fetching folders.", type: 'error' }));
+      dispatch(reportDriveError({ error: "An unexpected error occurred while fetching folders." }));
       return null;
     } finally {
       dispatch(setLoadingFolders(false));
@@ -89,7 +67,8 @@ export const fetchFiles = createAsyncThunk(
         timeoutFallback
       ]);
 
-      if (!data || handleDriveError(data, dispatch)) {
+      if (!data || data.error) {
+        if (data?.error) dispatch(reportDriveError(data));
         return null;
       }
 
@@ -101,7 +80,7 @@ export const fetchFiles = createAsyncThunk(
       return data;
     } catch (error) {
       console.error("Failed to fetch files:", error);
-      dispatch(addNotification({ message: "An unexpected error occurred while fetching files.", type: 'error' }));
+      dispatch(reportDriveError({ error: "An unexpected error occurred while fetching files." }));
       return null;
     } finally {
       dispatch(setLoadingFiles(false));
@@ -116,7 +95,8 @@ export const searchFolders = createAsyncThunk(
     dispatch(setSearchingFolders(true));
     try {
       const data = await apiClient.searchFolders(query, pageToken);
-      if (!data || handleDriveError(data, dispatch)) {
+      if (!data || data.error) {
+        if (data?.error) dispatch(reportDriveError(data));
         return { folders: [], nextPageToken: null };
       }
       return data;
@@ -279,5 +259,23 @@ export const {
   setPage,
   triggerRefresh,
 } = driveSlice.actions;
+
+// Selectors used by other features through the public drive API.
+export const selectCurrentParentId = (state) => state.drive.currentParentId;
+export const selectParentHistory = (state) => state.drive.parentHistory;
+export const selectFolders = (state) => state.drive.folders;
+export const selectNextFoldersPageToken = (state) => state.drive.nextFoldersPageToken;
+export const selectFiles = (state) => state.drive.files;
+export const selectNextFilesPageToken = (state) => state.drive.nextFilesPageToken;
+export const selectSearchResults = (state) => state.drive.searchResults;
+export const selectIsSearchingFolders = (state) => state.drive.isSearchingFolders;
+export const selectSelectedFolderId = (state) => state.drive.selectedFolderId;
+export const selectSelectedFolderObj = (state) => state.drive.selectedFolderObj;
+export const selectIsLoadingFolders = (state) => state.drive.isLoadingFolders;
+export const selectIsLoadingFiles = (state) => state.drive.isLoadingFiles;
+export const selectSelectedFileIds = (state) => state.drive.selectedFileIds;
+export const selectCurrentPage = (state) => state.drive.currentPage;
+export const selectItemsPerPage = (state) => state.drive.itemsPerPage;
+export const selectRefreshTrigger = (state) => state.drive.refreshTrigger;
 
 export default driveSlice.reducer;

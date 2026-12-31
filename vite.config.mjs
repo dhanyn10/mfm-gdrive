@@ -35,6 +35,7 @@ export default defineConfig({
     alias: {
       '@': resolve(__dirname, 'src/renderer'),
       '@shared': resolve(__dirname, 'src/shared'),
+      '@assets': resolve(__dirname, 'assets'),
     },
   },
   test: {

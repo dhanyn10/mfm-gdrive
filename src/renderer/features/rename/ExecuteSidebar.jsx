@@ -1,11 +1,17 @@
 /* eslint-disable react/prop-types */
 import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { clearAllSelections, setFiles } from '../store/driveSlice';
-import { addNotification } from '../store/uiSlice';
-import { showToast } from '../utils/toast';
-import ErrorToastContent from './common/ErrorToastContent';
-import { useOperationManager } from '../hooks/useOperationManager';
+import {
+  clearAllSelections,
+  setFiles,
+  selectSelectedFileIds,
+  selectFiles,
+  selectNextFilesPageToken,
+} from '@/features/drive';
+import { addNotification } from '@/features/notifications';
+import { showToast } from '@shared/lib/toast';
+import ErrorToastContent from '@shared/ui/ErrorToastContent';
+import { useOperationManager } from './useOperationManager';
 import { apiClient } from '@shared/lib/apiClient';
 
 /**
@@ -87,9 +93,9 @@ const PadParams = ({ padCount, setPadCount }) => (
 
 function ExecuteSidebar() {
   const dispatch = useDispatch();
-  const selectedFileIds = useSelector(state => state.drive.selectedFileIds);
-  const files = useSelector(state => state.drive.files);
-  const nextFilesPageToken = useSelector(state => state.drive.nextFilesPageToken);
+  const selectedFileIds = useSelector(selectSelectedFileIds);
+  const files = useSelector(selectFiles);
+  const nextFilesPageToken = useSelector(selectNextFilesPageToken);
 
   const {
       operation,

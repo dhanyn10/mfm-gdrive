@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
-import { setSlicePreview, setOperationPreview } from '../store/uiSlice';
+import { setSlicePreview, setOperationPreview } from './operationSlice';
 
 export const useOperationManager = () => {
   const dispatch = useDispatch();

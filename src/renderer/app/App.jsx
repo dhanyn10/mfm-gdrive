@@ -1,21 +1,36 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import TitleBar from './components/TitleBar';
-import AuthView from './components/AuthView';
-import Navigation from './components/Navigation';
-import FolderList from './components/FolderList';
-import FileList from './components/FileList';
-import ExecuteSidebar from './components/ExecuteSidebar';
-import SidebarResizer from './components/SidebarResizer';
-import { setAuthorized, setAuthorizing } from './store/authSlice';
-import { addNotification } from './store/uiSlice';
+import { TitleBar } from '@/features/window';
+import { AuthView, setAuthorized, setAuthorizing, selectIsAuthorized } from '@/features/auth';
+import {
+  Navigation,
+  toggleExecute,
+  selectIsExecuteSidebarOpen,
+  selectIsFoldersOpen,
+} from '@/features/layout';
+import { FolderList, FileList } from '@/features/drive';
+import {
+  ExecuteSidebar,
+  SidebarResizer,
+  selectOperationPreview,
+  selectSlicePreview,
+} from '@/features/rename';
+import {
+  addNotification,
+  selectIsNotificationDropdownOpen,
+  selectHoveredFileId,
+} from '@/features/notifications';
 import { apiClient } from '@shared/lib/apiClient';
 
 function App() {
   const dispatch = useDispatch();
-  const isAuthorized = useSelector((state) => state.auth.isAuthorized);
-  const isExecuteSidebarOpen = useSelector((state) => state.ui.isExecuteSidebarOpen);
-  const isFoldersOpen = useSelector((state) => state.ui.isFoldersOpen);
+  const isAuthorized = useSelector(selectIsAuthorized);
+  const isExecuteSidebarOpen = useSelector(selectIsExecuteSidebarOpen);
+  const isFoldersOpen = useSelector(selectIsFoldersOpen);
+  const operationPreview = useSelector(selectOperationPreview);
+  const slicePreview = useSelector(selectSlicePreview);
+  const isNotificationDropdownOpen = useSelector(selectIsNotificationDropdownOpen);
+  const hoveredFileId = useSelector(selectHoveredFileId);
 
   // Default sidebar width 33.33vw (1/3 of screen)
   const [sidebarWidth, setSidebarWidth] = useState(() => globalThis.innerWidth / 3);
@@ -94,7 +109,14 @@ function App() {
 
             {/* Main File Area - Flexible width */}
             <div className="flex-1 min-w-0 h-full flex flex-col">
-              <FileList />
+              <FileList
+                operationPreview={operationPreview}
+                slicePreview={slicePreview}
+                isNotificationDropdownOpen={isNotificationDropdownOpen}
+                hoveredFileId={hoveredFileId}
+                isExecuteSidebarOpen={isExecuteSidebarOpen}
+                onOpenExecute={() => dispatch(toggleExecute())}
+              />
             </div>
 
             {/* Resizer */}
