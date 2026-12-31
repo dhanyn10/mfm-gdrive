@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom';
 import { vi } from 'vitest';
 
-// Mock Electron API exposed by src/main/preload.js.
-// Keep this list in sync with preload.js whenever the IPC bridge changes.
+// Mock Electron API exposed by src/main/preload.ts.
+// Keep this list in sync with preload.ts whenever the IPC bridge changes.
 const createUnsubscribe = () => vi.fn();
 
 globalThis.electronAPI = {
@@ -10,7 +10,6 @@ globalThis.electronAPI = {
   checkAuth: vi.fn().mockResolvedValue(false),
   authorize: vi.fn(),
   getFolders: vi.fn().mockResolvedValue({ folders: [], nextPageToken: null }),
-  searchFolders: vi.fn().mockResolvedValue({ folders: [], nextPageToken: null }),
   getFiles: vi.fn().mockResolvedValue({ files: [], nextPageToken: null }),
   executeOperation: vi.fn().mockResolvedValue([]),
   undoRename: vi.fn().mockResolvedValue(false),

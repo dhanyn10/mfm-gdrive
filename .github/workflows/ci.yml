@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history improves SonarCloud new-code / blame detection.
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -40,10 +43,29 @@ jobs:
       - name: Install Xvfb
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
 
-      - name: Run unit tests
-        run: pnpm run test:run
+      - name: Type check TypeScript
+        run: pnpm run typecheck
 
-      - name: Build renderer
+      - name: Run unit tests with coverage
+        run: pnpm run coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: SonarCloud scan
+        # Dependabot/fork PRs do not receive repository secrets.
+        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false) }}
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Build main + renderer
         run: pnpm run build
 
       - name: Run Playwright Electron e2e tests

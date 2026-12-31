@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import svgr from 'vite-plugin-svgr';
-import { resolve, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -46,9 +46,21 @@ export default defineConfig({
     setupFiles: ['./src/renderer/__tests__/setup.js'],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      include: ['src/renderer/**/*.jsx', 'src/renderer/**/*.js'],
-      exclude: ['src/renderer/main.jsx', 'src/renderer/__tests__/**'],
+      reporter: ['text', 'lcov', 'json', 'html'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/__tests__/**',
+        'src/**/*.test.{ts,tsx}',
+        'src/**/*.d.ts',
+        // Pure re-export barrels and type-only modules have no executable logic.
+        'src/**/index.ts',
+        'src/main/lib/driveTypes.ts',
+        // Entry points / Electron bridge are exercised by the Playwright e2e suite.
+        'src/main/main.ts',
+        'src/main/preload.ts',
+        'src/renderer/app/main.tsx',
+      ],
     },
   },
 });

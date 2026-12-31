@@ -1,11 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import windowIpcModule from '../windowIpc.js';
-import menuTemplatesModule from '../menuTemplates.js';
-import { IPC_CHANNELS } from '../../../../shared/contracts/ipc.mjs';
-
-const { registerWindowIpc } = windowIpcModule;
-const { createMenuTemplates } = menuTemplatesModule;
+import { registerWindowIpc } from '../windowIpc';
+import { createMenuTemplates } from '../menuTemplates';
+import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
 
 function setup({ isMaximized = false } = {}) {
   const listeners = new Map();

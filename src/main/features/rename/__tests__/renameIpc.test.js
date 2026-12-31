@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import renameIpcModule from '../renameIpc.js';
-import { IPC_CHANNELS } from '../../../../shared/contracts/ipc.mjs';
-
-const { registerRenameIpc, createUndoRenameHandler } = renameIpcModule;
+import { registerRenameIpc, createUndoRenameHandler } from '../renameIpc';
+import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
 
 function createFakeIpcMain() {
   const handlers = new Map();

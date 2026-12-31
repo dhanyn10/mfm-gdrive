@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import driveIpcModule from '../driveIpc.js';
-import { IPC_CHANNELS } from '../../../../shared/contracts/ipc.mjs';
-
-const { registerDriveIpc } = driveIpcModule;
+import { registerDriveIpc } from '../driveIpc';
+import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
 
 function createFakeIpcMain() {
   const handlers = new Map();
@@ -32,7 +30,6 @@ describe('registerDriveIpc', () => {
         ],
         nextPageToken: 'next',
       }),
-      searchFolders: vi.fn(),
       getFiles: vi.fn(),
     };
     const { ipcMain } = register(driveApi);
@@ -53,7 +50,6 @@ describe('registerDriveIpc', () => {
   it('maps file results', async () => {
     const driveApi = {
       getFolders: vi.fn(),
-      searchFolders: vi.fn(),
       getFiles: vi.fn().mockResolvedValue({
         files: [{ id: 'file-1', name: 'a.txt' }],
         nextPageToken: null,
@@ -71,27 +67,11 @@ describe('registerDriveIpc', () => {
     });
   });
 
-  it('searchFolders uses the folders response key', async () => {
-    const driveApi = {
-      getFolders: vi.fn(),
-      searchFolders: vi.fn().mockResolvedValue({ folders: [], nextPageToken: 'p2' }),
-      getFiles: vi.fn(),
-    };
-    const { ipcMain } = register(driveApi);
-    const handler = ipcMain.handlers.get(IPC_CHANNELS.searchFolders);
-
-    const result = await handler(createEvent(), 'query', 'page');
-
-    expect(driveApi.searchFolders).toHaveBeenCalledWith('query', 'page');
-    expect(result).toEqual({ folders: [], nextPageToken: 'p2' });
-  });
-
   it('redirects to auth and returns authorized:false when drive function returns null', async () => {
     const driveApi = {
       async getFolders() {
         return null;
       },
-      searchFolders: vi.fn(),
       getFiles: vi.fn(),
     };
     const { ipcMain } = register(driveApi);
@@ -109,7 +89,6 @@ describe('registerDriveIpc', () => {
       async getFolders() {
         throw failure;
       },
-      searchFolders: vi.fn(),
       getFiles: vi.fn(),
     };
     const { ipcMain, logger } = register(driveApi);
@@ -128,7 +107,6 @@ describe('registerDriveIpc', () => {
   it('rejects malformed payloads with INVALID_PAYLOAD before calling the drive API', async () => {
     const driveApi = {
       getFolders: vi.fn(),
-      searchFolders: vi.fn(),
       getFiles: vi.fn(),
     };
     const { ipcMain } = register(driveApi);
@@ -142,15 +120,10 @@ describe('registerDriveIpc', () => {
     ).resolves.toMatchObject({ folders: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
 
     await expect(
-      ipcMain.handlers.get(IPC_CHANNELS.searchFolders)(createEvent(), 42, null)
-    ).resolves.toMatchObject({ folders: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
-
-    await expect(
       ipcMain.handlers.get(IPC_CHANNELS.getFiles)(createEvent(), null)
     ).resolves.toMatchObject({ files: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
 
     expect(driveApi.getFolders).not.toHaveBeenCalled();
-    expect(driveApi.searchFolders).not.toHaveBeenCalled();
     expect(driveApi.getFiles).not.toHaveBeenCalled();
   });
 });

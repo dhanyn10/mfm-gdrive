@@ -1,15 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import validationModule from '../validation.js';
-
-const {
+import {
   IpcValidationError,
   assertDriveListRequest,
-  assertSearchFoldersRequest,
   assertExecuteOperationRequest,
   assertUndoRenameRequest,
   assertShowSubmenuRequest,
-} = validationModule;
+} from '../validation';
 
 function expectInvalid(fn) {
   let caught;
@@ -38,19 +35,6 @@ describe('IPC payload validation', () => {
       expectInvalid(() => assertDriveListRequest({ parentId: 'root', pageToken: 123, customTimeout: null }));
       expectInvalid(() => assertDriveListRequest({ parentId: 'root', pageToken: null, customTimeout: 'fast' }));
       expectInvalid(() => assertDriveListRequest({ parentId: 'root', pageToken: null, customTimeout: Number.NaN }));
-    });
-  });
-
-  describe('assertSearchFoldersRequest', () => {
-    it('accepts valid args', () => {
-      expect(() => assertSearchFoldersRequest({ query: 'name', pageToken: null })).not.toThrow();
-      expect(() => assertSearchFoldersRequest({ query: '', pageToken: 'next' })).not.toThrow();
-    });
-
-    it('rejects invalid args', () => {
-      expectInvalid(() => assertSearchFoldersRequest({ query: undefined, pageToken: null }));
-      expectInvalid(() => assertSearchFoldersRequest({ query: 123, pageToken: null }));
-      expectInvalid(() => assertSearchFoldersRequest({ query: 'name', pageToken: 123 }));
     });
   });
 
