@@ -142,7 +142,7 @@ scripts/build-main.mjs           # esbuild bundle main + preload -> dist-main/
 tsconfig.node.json               # strict TS config for src/main + src/shared (node)
 tsconfig.web.json                # strict TS config for renderer + shared UI/lib (DOM/JSX)
 test/e2e/                        # Playwright Electron e2e specs
-  app.spec.ts                    # smoke tests + mocked full rename flow
+  app.spec.ts                    # smoke tests + mocked pad/replace/slice + folder navigation/search flows
   ipcStubs.ts                    # installIpcStubs: replace main IPC handlers for deterministic flows
 playwright.config.ts             # Playwright config (testDir: test/e2e)
 sonar-project.properties         # SonarCloud project config (sources/tests/coverage exclusions)

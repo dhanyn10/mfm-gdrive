@@ -12,15 +12,23 @@ interface FixtureFolder {
 }
 
 export const E2E_FIXTURES: {
-  folders: FixtureFolder[];
+  folders: Record<string, FixtureFolder[]>;
   files: Record<string, FixtureFile[]>;
 } = {
-  folders: [{ id: 'folder-1', name: 'Folder A' }],
+  folders: {
+    root: [
+      { id: 'folder-1', name: 'Folder A' },
+      { id: 'folder-b', name: 'Folder B' },
+    ],
+    'folder-1': [{ id: 'folder-2', name: 'Subfolder' }],
+  },
   files: {
     'folder-1': [
       { id: 'file-1', name: 'IMG5.jpg' },
       { id: 'file-2', name: 'report.pdf' },
     ],
+    'folder-2': [{ id: 'file-3', name: 'deep.txt' }],
+    'folder-b': [{ id: 'file-4', name: 'notes.txt' }],
   },
 };
 
@@ -32,6 +40,7 @@ export interface MainE2EState {
   } | null;
   undoArgs: { fileId: string; oldName: string } | null;
   getFilesCalls: string[];
+  getFoldersCalls: string[];
 }
 
 /**
@@ -55,6 +64,7 @@ export async function installIpcStubs(electronApp: ElectronApplication) {
         executeArgs: null,
         undoArgs: null,
         getFilesCalls: [],
+        getFoldersCalls: [],
       };
       (globalThis as unknown as { __e2eState: MainE2EState }).__e2eState = state;
 
@@ -62,10 +72,13 @@ export async function installIpcStubs(electronApp: ElectronApplication) {
       ipcMain.handle(ch.checkAuth, async () => true);
 
       ipcMain.removeHandler(ch.getFolders);
-      ipcMain.handle(ch.getFolders, async () => ({
-        folders: fixtures.folders,
-        nextPageToken: null,
-      }));
+      ipcMain.handle(ch.getFolders, async (_event, parentId: string = 'root') => {
+        state.getFoldersCalls.push(parentId);
+        return {
+          folders: fixtures.folders[parentId] ?? [],
+          nextPageToken: null,
+        };
+      });
 
       ipcMain.removeHandler(ch.getFiles);
       ipcMain.handle(ch.getFiles, async (_event, folderId: string) => {
@@ -79,14 +92,43 @@ export async function installIpcStubs(electronApp: ElectronApplication) {
       ipcMain.removeHandler(ch.executeOperation);
       ipcMain.handle(ch.executeOperation, async (event, operation, params, files) => {
         state.executeArgs = { operation, params, files };
+
+        const applyOperation = (
+          name: string,
+          op: string,
+          p: {
+            search?: string;
+            replace?: string;
+            start?: number;
+            end?: number;
+            count?: number;
+            char?: string;
+            position?: string;
+          }
+        ): string => {
+          if (op === 'replace') {
+            if (!p.search) return name;
+            return name.replaceAll(p.search, p.replace || '');
+          }
+          if (op === 'slice') {
+            if (p.start === undefined || p.start === null) return name;
+            if (p.end === undefined || p.end === null) return name.slice(0, p.start);
+            return name.slice(0, p.start) + name.slice(p.end);
+          }
+          if (op === 'pad' && p.char) {
+            return name.replaceAll(/\d+/g, (match) => {
+              if (match.length >= (p.count ?? 0)) return match;
+              return p.position === 'start'
+                ? match.padStart(p.count ?? 0, p.char as string)
+                : match.padEnd(p.count ?? 0, p.char as string);
+            });
+          }
+          return name;
+        };
+
         const updated = files
           .map((file: { id: string; name: string }) => {
-            const newName =
-              operation === 'pad' && params?.char
-                ? file.name.replace(/\d+/, (match) =>
-                    match.padStart(params.count, params.char)
-                  )
-                : file.name;
+            const newName = applyOperation(file.name, operation, params ?? {});
             return { id: file.id, newName, oldName: file.name };
           })
           .filter((file: { newName: string; oldName: string }) => file.newName !== file.oldName)
