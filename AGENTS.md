@@ -54,7 +54,7 @@ src/
     features/
       auth/
         authService.ts           # token load/save + OAuth authorize (injectable deps)
-        authIpc.ts               # check-auth/authorize/user-data-path IPC handlers
+        authIpc.ts               # check-auth/authorize IPC handlers
         __tests__/
       drive/
         driveApi.ts              # Google Drive API adapter factory (folders/files/rename)

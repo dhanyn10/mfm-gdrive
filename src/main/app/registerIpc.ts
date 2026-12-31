@@ -46,9 +46,6 @@ export function createMainServices({ app }: { app: App }) {
   return {
     authService,
     driveApi,
-    getPaths: {
-      getUserDataPath: () => app.getPath('userData'),
-    },
   };
 }
 
@@ -72,12 +69,11 @@ export function registerMainIpc({
   app,
   logger = console,
 }: RegisterMainIpcDeps): void {
-  const { authService, driveApi, getPaths } = createMainServices({ app });
+  const { authService, driveApi } = createMainServices({ app });
 
   registerAuthIpc({
     ipcMain,
     authorize: authService.authorize,
-    getUserDataPath: getPaths.getUserDataPath,
     logger,
   });
 

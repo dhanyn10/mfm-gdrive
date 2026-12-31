@@ -6,7 +6,6 @@ import { vi } from 'vitest';
 const createUnsubscribe = () => vi.fn();
 
 globalThis.electronAPI = {
-  getUserDataPath: vi.fn().mockResolvedValue('C:\\test-user-data'),
   checkAuth: vi.fn().mockResolvedValue(false),
   authorize: vi.fn(),
   getFolders: vi.fn().mockResolvedValue({ folders: [], nextPageToken: null }),

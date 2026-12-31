@@ -29,7 +29,6 @@ const initialState = {
     currentParentId: 'root',
     parentHistory: [],
     searchResults: [],
-    isSearchingFolders: false,
   }
 };
 

@@ -16,7 +16,6 @@ import type {
 } from '../contracts/ipc';
 
 export interface ElectronAPI {
-  getUserDataPath(): Promise<string>;
   checkAuth(): Promise<boolean>;
   authorize(): void;
   getFolders(
@@ -56,7 +55,6 @@ const NOOP = () => {};
 const getBridge = (): ElectronAPI | undefined => globalThis.electronAPI;
 
 export const apiClient = {
-  getUserDataPath: () => getBridge()?.getUserDataPath(),
   checkAuth: () => getBridge()?.checkAuth(),
   authorize: () => getBridge()?.authorize(),
   getFolders: (parentId?: string, pageToken?: string | null, customTimeout?: number | null) =>

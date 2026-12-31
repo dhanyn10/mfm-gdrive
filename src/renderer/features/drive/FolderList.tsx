@@ -30,7 +30,6 @@ function FolderList() {
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchResults = useAppSelector((state) => state.drive.searchResults);
-  const isSearching = useAppSelector((state) => state.drive.isSearchingFolders);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [scrollRequestTimestamp, setScrollRequestTimestamp] = useState(0);
 
@@ -143,13 +142,7 @@ function FolderList() {
 
   // 1. Search Result Dropdown content
   let renderSearchContent: ReactElement | null = null;
-  if (isSearching) {
-    renderSearchContent = (
-      <div className="p-4 flex justify-center">
-        <Spinner className="h-5 w-5 text-blue-500" />
-      </div>
-    );
-  } else if (searchResults.length === 0) {
+  if (searchResults.length === 0) {
     renderSearchContent = <div className="p-4 text-sm text-gray-500 text-center">No matches found</div>;
   } else {
     renderSearchContent = (

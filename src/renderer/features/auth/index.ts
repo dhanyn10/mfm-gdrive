@@ -3,8 +3,5 @@ export {
   default as authReducer,
   setAuthorizing,
   setAuthorized,
-  setAuthError,
   selectIsAuthorized,
-  selectIsAuthorizing,
-  selectAuthError,
 } from './authSlice';

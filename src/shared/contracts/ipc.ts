@@ -66,7 +66,6 @@ export interface OperationCompleteEvent {
 
 export const IPC_CHANNELS = {
   // renderer -> main invoke (request/response)
-  getUserDataPath: 'get-user-data-path',
   checkAuth: 'check-auth',
   getFolders: 'get-folders',
   getFiles: 'get-files',

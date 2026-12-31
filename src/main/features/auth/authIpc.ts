@@ -5,21 +5,17 @@ import { redirectToAuth } from '../../lib/authEvents';
 export interface RegisterAuthIpcDeps {
   ipcMain: IpcMain;
   authorize: (event: unknown) => Promise<unknown>;
-  getUserDataPath: () => string;
   logger?: Pick<Console, 'error'>;
 }
 
 /**
- * Register auth + app path IPC handlers.
+ * Register auth IPC handlers.
  */
 export function registerAuthIpc({
   ipcMain,
   authorize,
-  getUserDataPath,
   logger = console,
 }: RegisterAuthIpcDeps): void {
-  ipcMain.handle(IPC_CHANNELS.getUserDataPath, () => getUserDataPath());
-
   ipcMain.handle(IPC_CHANNELS.checkAuth, async () => {
     const client = await authorize(null);
     return !!client;
