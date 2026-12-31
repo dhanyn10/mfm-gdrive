@@ -68,17 +68,10 @@ const SidebarResizer = ({ sidebarWidth, setSidebarWidth }: Readonly<SidebarResiz
     };
   }, [isResizing, resize, stopResizing]);
 
-  const widthPercent = Math.round((sidebarWidth / globalThis.innerWidth) * 100);
-
   return (
     <button
       type="button"
-      role="separator"
-      aria-orientation="vertical"
       aria-label="Resize execute sidebar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={widthPercent}
       className="w-2 p-0 border-0 bg-transparent cursor-col-resize group transition-colors mx-2 flex justify-center focus:outline-none focus-visible:bg-blue-500 rounded"
       onMouseDown={startResizing}
       onKeyDown={handleKeyDown}

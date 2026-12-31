@@ -67,7 +67,7 @@ describe('App', () => {
 
     await waitFor(() => expect(globalThis.electronAPI.checkAuth).toHaveBeenCalled());
     expect(screen.getByTestId('refresh-button')).toBeVisible();
-    expect(screen.getByRole('separator', { name: 'Resize execute sidebar' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Resize execute sidebar' })).toBeVisible();
     expect(screen.getByText('Execute Menu')).toBeVisible();
   });
 });
