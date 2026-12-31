@@ -101,6 +101,27 @@ describe('createExecuteOperationHandler (characterization of existing behavior)'
     );
   });
 
+  it('returns INVALID_PAYLOAD for malformed payloads without calling renameFile', async () => {
+    const renameFile = vi.fn();
+    const handler = createExecuteOperationHandler({ renameFile });
+    const event = createEvent();
+
+    await expect(
+      handler(event, 'replace', { search: 42 }, [{ id: '1', name: 'a.txt' }])
+    ).resolves.toEqual({ error: 'replace.search must be a string', errorCode: 'INVALID_PAYLOAD' });
+
+    await expect(
+      handler(event, 'unknown', {}, [{ id: '1', name: 'a.txt' }])
+    ).resolves.toMatchObject({ errorCode: 'INVALID_PAYLOAD' });
+
+    await expect(
+      handler(event, 'replace', { search: 'a' }, [{ id: '', name: 'a.txt' }])
+    ).resolves.toMatchObject({ errorCode: 'INVALID_PAYLOAD' });
+
+    expect(renameFile).not.toHaveBeenCalled();
+    expect(event.sender.send).not.toHaveBeenCalled();
+  });
+
   it('returns { error, errorCode } and keeps earlier renames when renameFile throws', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failure = Object.assign(new Error('network down'), { code: 'NETWORK_ERROR' });
