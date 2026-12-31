@@ -58,6 +58,17 @@ describe('registerWindowIpc', () => {
     expect(window.maximize).not.toHaveBeenCalled();
   });
 
+  it('ignores show-submenu calls with invalid payloads', () => {
+    const { listeners, buildFromTemplate } = setup();
+    const showSubmenu = listeners.get(IPC_CHANNELS.showSubmenu);
+
+    showSubmenu(event, 123, 10, 20);
+    showSubmenu(event, 'File', '10', 20);
+    showSubmenu(event, 'File', 10, Number.NaN);
+
+    expect(buildFromTemplate).not.toHaveBeenCalled();
+  });
+
   it('shows a submenu popup only for known menu labels', () => {
     const { listeners, buildFromTemplate, popup, window } = setup();
 

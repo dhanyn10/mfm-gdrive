@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { IPC_CHANNELS } = require('../../../shared/contracts/ipc.mjs');
+const { assertExecuteOperationRequest } = require('../../lib/validation');
 
 // Shared ESM domain module, loaded lazily so the main process stays CommonJS.
 let renameOperationsPromise = null;
@@ -33,6 +34,12 @@ function loadRenameOperations() {
 function createExecuteOperationHandler({ renameFile }) {
   return async (event, operation, params, files) => {
     if (!files || files.length === 0) return [];
+
+    try {
+      assertExecuteOperationRequest(operation, params, files);
+    } catch (error) {
+      return { error: error.message, errorCode: error.code };
+    }
 
     const updatedFiles = [];
     try {

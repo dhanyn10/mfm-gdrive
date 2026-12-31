@@ -1,31 +1,33 @@
 /**
  * The preload script runs before the renderer process is loaded.
- * It has access to web APIs as well as Electron's renderer process modules
- * and some polyfilled Node.js functions.
  *
- * This script exposes a limited IPC API to the renderer. Channel names come
- * from the shared contract (src/shared/contracts/ipc.mjs) so main, preload and
- * renderer never drift apart.
+ * Security model:
+ * - contextIsolation: true  -> preload runs in an isolated world.
+ * - nodeIntegration: false  -> renderer page has no Node.js/Electron globals.
+ * - contextBridge           -> exposes only the whitelisted `window.electronAPI`.
  *
- * See: https://www.electronjs.org/docs/latest/tutorial/sandbox
+ * Channel names come from the shared contract (src/shared/contracts/ipc.mjs) so
+ * main, preload and renderer never drift apart.
  */
-const { ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 const { IPC_CHANNELS } = require('../shared/contracts/ipc.mjs');
 
 const subscribe = (channel, callback) => {
+  if (typeof callback !== 'function') return () => {};
   const handler = (_event, value) => callback(value);
   ipcRenderer.on(channel, handler);
   return () => ipcRenderer.removeListener(channel, handler);
 };
 
 const subscribeNoArg = (channel, callback) => {
+  if (typeof callback !== 'function') return () => {};
   const handler = () => callback();
   ipcRenderer.on(channel, handler);
   return () => ipcRenderer.removeListener(channel, handler);
 };
 
 // Expose a limited set of IPC functions to the renderer process.
-globalThis.electronAPI = {
+const electronAPI = {
   getUserDataPath: () => ipcRenderer.invoke(IPC_CHANNELS.getUserDataPath),
   checkAuth: () => ipcRenderer.invoke(IPC_CHANNELS.checkAuth),
   authorize: () => ipcRenderer.send(IPC_CHANNELS.authorize),
@@ -50,3 +52,5 @@ globalThis.electronAPI = {
   onAuthRequired: (callback) => subscribeNoArg(IPC_CHANNELS.authRequired, callback),
   onOperationComplete: (callback) => subscribe(IPC_CHANNELS.operationComplete, callback),
 };
+
+contextBridge.exposeInMainWorld('electronAPI', electronAPI);

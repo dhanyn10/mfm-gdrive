@@ -1,5 +1,14 @@
 const { IPC_CHANNELS } = require('../../../shared/contracts/ipc.mjs');
 const { redirectToAuth } = require('../../lib/authEvents');
+const {
+    IpcValidationError,
+    assertDriveListRequest,
+    assertSearchFoldersRequest,
+} = require('../../lib/validation');
+
+function invalidPayloadResponse(type, error) {
+    return { [type]: [], nextPageToken: null, error: error.message, errorCode: error.code };
+}
 
 /**
  * Common helper for Google Drive IPC requests.
@@ -58,6 +67,12 @@ function registerDriveIpc({ ipcMain, driveApi, logger = console }) {
     const { getFolders, searchFolders, getFiles } = driveApi;
 
     ipcMain.handle(IPC_CHANNELS.getFolders, async (event, parentId = 'root', pageToken = null, customTimeout = null) => {
+        try {
+            assertDriveListRequest({ parentId, pageToken, customTimeout });
+        } catch (error) {
+            if (error instanceof IpcValidationError) return invalidPayloadResponse('folders', error);
+            throw error;
+        }
         return handleDriveRequest({
             event,
             type: 'folders',
@@ -68,6 +83,12 @@ function registerDriveIpc({ ipcMain, driveApi, logger = console }) {
     });
 
     ipcMain.handle(IPC_CHANNELS.searchFolders, async (event, query, pageToken = null) => {
+        try {
+            assertSearchFoldersRequest({ query, pageToken });
+        } catch (error) {
+            if (error instanceof IpcValidationError) return invalidPayloadResponse('folders', error);
+            throw error;
+        }
         return handleDriveRequest({
             event,
             type: 'folders',
@@ -78,6 +99,12 @@ function registerDriveIpc({ ipcMain, driveApi, logger = console }) {
     });
 
     ipcMain.handle(IPC_CHANNELS.getFiles, async (event, folderId = 'root', pageToken = null, customTimeout = null) => {
+        try {
+            assertDriveListRequest({ parentId: folderId, pageToken, customTimeout });
+        } catch (error) {
+            if (error instanceof IpcValidationError) return invalidPayloadResponse('files', error);
+            throw error;
+        }
         return handleDriveRequest({
             event,
             type: 'files',

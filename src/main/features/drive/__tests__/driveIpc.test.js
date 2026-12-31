@@ -124,4 +124,33 @@ describe('registerDriveIpc', () => {
     });
     expect(logger.error).toHaveBeenCalledWith('Error in getFolders:', failure);
   });
+
+  it('rejects malformed payloads with INVALID_PAYLOAD before calling the drive API', async () => {
+    const driveApi = {
+      getFolders: vi.fn(),
+      searchFolders: vi.fn(),
+      getFiles: vi.fn(),
+    };
+    const { ipcMain } = register(driveApi);
+
+    await expect(
+      ipcMain.handlers.get(IPC_CHANNELS.getFolders)(createEvent(), 123)
+    ).resolves.toMatchObject({ folders: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
+
+    await expect(
+      ipcMain.handlers.get(IPC_CHANNELS.getFolders)(createEvent(), 'root', null, 'fast')
+    ).resolves.toMatchObject({ folders: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
+
+    await expect(
+      ipcMain.handlers.get(IPC_CHANNELS.searchFolders)(createEvent(), 42, null)
+    ).resolves.toMatchObject({ folders: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
+
+    await expect(
+      ipcMain.handlers.get(IPC_CHANNELS.getFiles)(createEvent(), null)
+    ).resolves.toMatchObject({ files: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
+
+    expect(driveApi.getFolders).not.toHaveBeenCalled();
+    expect(driveApi.searchFolders).not.toHaveBeenCalled();
+    expect(driveApi.getFiles).not.toHaveBeenCalled();
+  });
 });

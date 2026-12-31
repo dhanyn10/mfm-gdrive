@@ -33,10 +33,11 @@ via `require(esm)`.
 src/
   main/                          # Electron main process (CommonJS)
     main.js                      # bootstrap only (app lifecycle + window creation)
-    preload.js                   # exposes globalThis.electronAPI
+    preload.js                   # exposes window.electronAPI via contextBridge
     app/
-      createWindow.js            # BrowserWindow factory
+      createWindow.js            # hardened BrowserWindow factory (contextIsolation on, nodeIntegration off)
       registerIpc.js             # composition root: wires services + feature IPC registration
+      __tests__/createWindow.test.js
     features/
       auth/
         authService.js           # token load/save + OAuth authorize (injectable deps)
@@ -57,6 +58,8 @@ src/
     lib/
       networkErrors.js           # isNetworkError / throwNetworkError
       authEvents.js              # redirectToAuth(event)
+      validation.js              # IPC payload validators (IpcValidationError, INVALID_PAYLOAD)
+      __tests__/validation.test.js
   renderer/                      # React app (ESM, Vite)
     app/                         # composition root only
       main.jsx  App.jsx  store.js  rootReducer.js  index.css
@@ -79,11 +82,10 @@ test/e2e/                        # Playwright Electron e2e specs
 playwright.config.ts             # Playwright config (testDir: test/e2e)
 ```
 
-Refactor roadmap (Phase 0–3 done):
-- Phase 4 (next): enforce import boundaries (lint), per-feature README/AGENTS
-  files, PR checklist.
-- Optional later: hardening Electron (`contextIsolation` + `contextBridge`,
-  IPC payload validation), TypeScript migration.
+Refactor roadmap (Phase 0–3 + Electron hardening done):
+- Optional next: TypeScript migration, expand Playwright e2e flows, or small
+  cleanup of unused code. Import-boundary lint + per-feature docs were
+  intentionally skipped.
 
 ## Architecture rules (do not break)
 
@@ -128,7 +130,18 @@ Refactor roadmap (Phase 0–3 done):
      services/handlers instead of importing `electron` inside feature logic, so
      they are testable under `// @vitest-environment node` without Electron.
    - Shared main-only helpers live in `src/main/lib/` (network error mapping,
-     `redirectToAuth`). Channel names still come from `shared/contracts/ipc.mjs`.
+     `redirectToAuth`, payload validation). Channel names still come from
+     `shared/contracts/ipc.mjs`.
+   - **Validate IPC payloads at the main boundary.** Every renderer-supplied
+     payload must pass the matching `assert*` helper in
+     `src/main/lib/validation.js` before reaching services. Invalid input
+     returns the existing structured error shape (`errorCode: 'INVALID_PAYLOAD'`)
+     rather than throwing.
+   - **Electron security:** `contextIsolation: true`, `nodeIntegration: false`;
+     `preload.js` exposes the whitelist via `contextBridge.exposeInMainWorld`.
+     `sandbox` stays `false` because preload needs Node `require` to load the
+     shared `.mjs` IPC contract; never access Node/Electron globals from
+     renderer code (use `apiClient`).
 
 6. **Shared modules are ESM (`.mjs`)** because the renderer is ESM. The main
    process stays CommonJS and loads shared modules via `require(...)` (Node

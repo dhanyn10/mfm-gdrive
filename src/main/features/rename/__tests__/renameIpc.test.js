@@ -47,6 +47,19 @@ describe('renameIpc', () => {
     await expect(handlerFalsy(createEvent(), '1', 'old')).resolves.toBe(false);
   });
 
+  it('undo handler rejects invalid payloads and returns false', async () => {
+    const logger = { error: vi.fn() };
+    const renameFile = vi.fn();
+    const handler = createUndoRenameHandler({ renameFile, logger });
+    const event = createEvent();
+
+    await expect(handler(event, '', 'old')).resolves.toBe(false);
+    await expect(handler(event, 'file-1', 42)).resolves.toBe(false);
+
+    expect(renameFile).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith('Invalid undo-rename payload:', expect.any(Error));
+  });
+
   it('undo handler logs errors, sends update-status and returns false', async () => {
     const logger = { error: vi.fn() };
     const handler = createUndoRenameHandler({

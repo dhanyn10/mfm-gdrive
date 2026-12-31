@@ -1,4 +1,5 @@
 const { IPC_CHANNELS } = require('../../../shared/contracts/ipc.mjs');
+const { assertShowSubmenuRequest } = require('../../lib/validation');
 
 /**
  * Register window controls + custom title bar submenu IPC handlers.
@@ -30,6 +31,11 @@ function registerWindowIpc({ ipcMain, BrowserWindow, Menu, menuTemplates }) {
     });
 
     ipcMain.on(IPC_CHANNELS.showSubmenu, (event, menuLabel, x, y) => {
+        try {
+            assertShowSubmenuRequest(menuLabel, x, y);
+        } catch {
+            return;
+        }
         const template = menuTemplates[menuLabel];
         if (template) {
             const menu = Menu.buildFromTemplate(template);

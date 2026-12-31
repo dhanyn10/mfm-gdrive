@@ -18,8 +18,13 @@ function createMainWindow({ BrowserWindow, preloadPath, iconPath, indexHtmlPath,
         backgroundColor: '#FFF',
         webPreferences: {
             preload: preloadPath,
-            contextIsolation: false, // Must be false for nodeIntegration to work.
-            nodeIntegration: true,   // Allow Node.js integration in the renderer process.
+            // Renderer is sandboxed from Node; the preload script is the only
+            // bridge and exposes window.electronAPI through contextBridge.
+            contextIsolation: true,
+            nodeIntegration: false,
+            // Preload still needs Node's require to load the shared IPC contract
+            // (ESM .mjs) via require(esm); no Node APIs leak to the page itself.
+            sandbox: false,
         },
     });
 

@@ -33,6 +33,18 @@ test.describe('MFM GDrive Electron app', () => {
     await expect(page).toHaveTitle('MFM Gdrive');
   });
 
+  test('exposes a context-isolated bridge without Node globals', async () => {
+    const globals = await page.evaluate(() => ({
+      hasBridge: typeof globalThis.electronAPI?.checkAuth === 'function',
+      hasRequire: typeof globalThis.require === 'function',
+      hasProcess: typeof globalThis.process !== 'undefined',
+    }));
+
+    expect(globals.hasBridge).toBe(true);
+    expect(globals.hasRequire).toBe(false);
+    expect(globals.hasProcess).toBe(false);
+  });
+
   test('shows the auth view or the main navigation (refresh button)', async () => {
     const authButton = page.getByTestId('auth-button');
     const refreshButton = page.getByTestId('refresh-button');
