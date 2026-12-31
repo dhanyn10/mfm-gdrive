@@ -6,7 +6,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 Electron desktop app for batch-renaming files in Google Drive (replace / slice /
 pad filename, with live preview and undo). Stack: Electron 41, React 19,
-Redux Toolkit, Vite 6, Tailwind CSS 4, Google Drive API, Vitest, WebdriverIO.
+Redux Toolkit, Vite 6, Tailwind CSS 4, Google Drive API, Vitest, Playwright.
 
 ## Commands
 
@@ -17,10 +17,15 @@ pnpm run build       # Vite production build -> dist-vite/
 pnpm run test:run    # Vitest single run (use this before finishing a task)
 pnpm test            # Vitest watch mode
 pnpm run coverage    # Vitest with v8 coverage
-pnpm run wdio        # WebdriverIO Electron e2e (needs display / xvfb)
+pnpm run build && pnpm run test:e2e   # Playwright Electron e2e (needs display / xvfb on Linux)
 ```
 
 If PowerShell blocks `pnpm`, use `pnpm.cmd`.
+
+CI runs on GitHub Actions (`.github/workflows/ci.yml`): Node 22, `pnpm run test:run`,
+`pnpm run build`, then Playwright Electron e2e under `xvfb-run`.
+Node >= 22.12 is required because main-process files load shared `.mjs` modules
+via `require(esm)`.
 
 ## Repository map (as of Phase 1 refactor)
 
@@ -42,7 +47,8 @@ src/
     domain/renameOperations.test.js
     contracts/ipc.mjs            # IPC channel names + payload JSDoc types
     lib/apiClient.mjs            # renderer adapter over globalThis.electronAPI
-test/                            # WebdriverIO e2e specs
+test/e2e/                        # Playwright Electron e2e specs
+playwright.config.ts             # Playwright config (testDir: test/e2e)
 ```
 
 Refactor roadmap (Phase 0–1 done):
@@ -89,6 +95,8 @@ Refactor roadmap (Phase 0–1 done):
      (`// @vitest-environment node` for main-process code).
    - Component tests: `src/renderer/components/__tests__/*.test.jsx` using
      `src/renderer/__tests__/test-utils.jsx`.
+   - E2E smoke tests: `test/e2e/*.spec.ts` using Playwright's `_electron`
+     (`pnpm run build && pnpm run test:e2e`).
    - Update `src/renderer/__tests__/setup.js` mocks whenever `preload.js` changes.
 
 8. **Avoid drive-by rewrites.** Keep diffs scoped to the requested feature/bug,

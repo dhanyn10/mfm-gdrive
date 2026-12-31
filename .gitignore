@@ -4,3 +4,6 @@ dist
 npm_output.log
 .idea
 dist-vite/
+test-results/
+playwright-report/
+blob-report/
