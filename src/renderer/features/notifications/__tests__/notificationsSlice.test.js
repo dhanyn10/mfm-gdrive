@@ -18,16 +18,16 @@ describe('notificationsSlice', () => {
   });
 
   it('marks all notifications read and removes one by id', () => {
-    let state = notificationsReducer(initial, addNotification({ message: 'a' }));
-    state = notificationsReducer(state, addNotification({ message: 'b' }));
-    const id = state.notifications[0].id;
+    let state = notificationsReducer(initial, addNotification({ id: 'a', message: 'a' }));
+    state = notificationsReducer(state, addNotification({ id: 'b', message: 'b' }));
 
     state = notificationsReducer(state, markAllNotificationsRead());
     expect(state.unreadCount).toBe(0);
     expect(state.notifications.every((n) => n.read)).toBe(true);
 
-    state = notificationsReducer(state, removeNotification(id));
+    state = notificationsReducer(state, removeNotification('b'));
     expect(state.notifications).toHaveLength(1);
+    expect(state.notifications[0].id).toBe('a');
   });
 
   it('clears hovered file when the dropdown closes', () => {

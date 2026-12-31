@@ -1,125 +1,34 @@
 // main.js
+// Bootstrap / composition entry for the Electron main process.
 
 // Modules to control application life and create native browser window.
-const { app, BrowserWindow, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
 const path = require('node:path');
-const { IPC_CHANNELS } = require('../shared/contracts/ipc.mjs');
-const { createExecuteOperationHandler } = require('./features/rename/executeOperation');
+const { createMainWindow } = require('./app/createWindow');
+const { registerMainIpc } = require('./app/registerIpc');
 
-// Define menu templates
-const menuTemplates = {
-    'File': [
-        { role: 'quit' }
-    ],
-    'View': [
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { type: 'separator' },
-        { role: 'togglefullscreen' }
-    ],
-    'Window': [
-        { role: 'minimize' },
-        { role: 'zoom' },
-        { role: 'close' }
-    ],
-    'Help': [
-        {
-            label: 'Learn More',
-            click: async () => {
-                const { shell } = require('electron');
-                await shell.openExternal('https://electronjs.org');
-            }
-        }
-    ]
+const windowConfig = {
+    preloadPath: path.join(__dirname, 'preload.js'),
+    iconPath: path.join(__dirname, '../../assets/icon.png'),
+    indexHtmlPath: path.join(__dirname, '../../dist-vite/index.html'),
+    devServerUrl: process.env.VITE_DEV_SERVER_URL,
 };
 
-/**
- * Creates and configures the main browser window of the application.
- */
-function createWindow() {
-    // Create the browser window.
-    const mainWindow = new BrowserWindow({
-        width: 800,
-        height: 600,
-        icon: path.join(__dirname, '../../assets/icon.png'), // Adjusted path
-        frame: false,
-        titleBarStyle: 'hidden',
-        backgroundColor: '#FFF',
-        webPreferences: {
-            preload: path.join(__dirname, 'preload.js'),
-            contextIsolation: false, // Must be false for nodeIntegration to work.
-            nodeIntegration: true,   // Allow Node.js integration in the renderer process.
-        },
-    });
-
-    // Load the UI
-    if (process.env.VITE_DEV_SERVER_URL) {
-        mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
-    } else {
-        mainWindow.loadFile(path.join(__dirname, '../../dist-vite/index.html'));
-    }
-
-}
+const openMainWindow = () => createMainWindow({ BrowserWindow, ...windowConfig });
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
 (async () => {
     await app.whenReady();
 
-    // IPC handler to provide the user data path to the renderer process.
-    // This is used for storing persistent data like authentication tokens.
-    ipcMain.handle(IPC_CHANNELS.getUserDataPath, () => {
-        return app.getPath('userData');
-    });
+    registerMainIpc({ ipcMain, BrowserWindow, Menu, shell, app });
 
-    // IPC handler to determine the base path for the local token.
-    // In development, it's the project root.
-    // In a packaged app, it's the directory containing the executable.
-    ipcMain.handle(IPC_CHANNELS.getLocalTokenBasePath, () => {
-        return app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath();
-    });
-
-    // IPC handlers for window controls
-    ipcMain.on(IPC_CHANNELS.minimizeWindow, (event) => {
-        const window = BrowserWindow.fromWebContents(event.sender);
-        window.minimize();
-    });
-
-    ipcMain.on(IPC_CHANNELS.maximizeWindow, (event) => {
-        const window = BrowserWindow.fromWebContents(event.sender);
-        if (window.isMaximized()) {
-            window.unmaximize();
-        } else {
-            window.maximize();
-        }
-    });
-
-    ipcMain.on(IPC_CHANNELS.closeWindow, (event) => {
-        const window = BrowserWindow.fromWebContents(event.sender);
-        window.close();
-    });
-
-    // Handler for specific submenu popup
-    ipcMain.on(IPC_CHANNELS.showSubmenu, (event, menuLabel, x, y) => {
-        const template = menuTemplates[menuLabel];
-        if (template) {
-            const menu = Menu.buildFromTemplate(template);
-            menu.popup({ window: BrowserWindow.fromWebContents(event.sender), x, y });
-        }
-    });
-
-    createWindow();
+    openMainWindow();
 
     app.on('activate', function () {
         // On macOS, it's common to re-create a window in the app when the
         // dock icon is clicked and there are no other windows open.
-        if (BrowserWindow.getAllWindows().length === 0) createWindow();
+        if (BrowserWindow.getAllWindows().length === 0) openMainWindow();
     });
 })();
 
@@ -128,100 +37,4 @@ function createWindow() {
 // explicitly with Cmd + Q.
 app.on('window-all-closed', function () {
     if (process.platform !== 'darwin') app.quit();
-});
-
-// In this file, you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.
-
-const { authorize, getFolders, getFiles, searchFolders, renameFile } = require('./driveApi');
-
-// Helper to redirect to auth view in the renderer
-function redirectToAuth(event) {
-    event?.sender?.send(IPC_CHANNELS.authRequired);
-}
-
-/**
- * Common helper for Google Drive IPC requests to reduce duplication.
- * @param {Electron.IpcMainInvokeEvent} event - The IPC event.
- * @param {string} type - The key for the data in the response (e.g., 'folders', 'files').
- * @param {Function} driveFn - The driveApi function to call.
- * @param {Array} args - Arguments for the driveFn.
- */
-async function handleDriveRequest(event, type, driveFn, ...args) {
-    try {
-        const result = await driveFn(...args);
-        if (!result) {
-            redirectToAuth(event);
-            return { [type]: [], nextPageToken: null, authorized: false };
-        }
-        
-        let mappedData = result[type];
-        if (type === 'folders' || type === 'files') {
-            mappedData = result[type].map(item => ({
-                id: item.id,
-                name: item.name,
-                ...(item.parents ? { parents: item.parents } : {})
-            }));
-        }
-
-        return {
-            [type]: mappedData,
-            nextPageToken: result.nextPageToken || null
-        };
-    } catch (error) {
-        console.error(`Error in ${driveFn.name}:`, error);
-        return { [type]: [], nextPageToken: null, error: error.message, errorCode: error.code };
-    }
-}
-
-// Drive APIs
-ipcMain.handle(IPC_CHANNELS.checkAuth, async () => {
-    const client = await authorize(null);
-    return !!client;
-});
-
-ipcMain.on(IPC_CHANNELS.authorize, async (event) => {
-    try {
-        const client = await authorize(event);
-        if (client) {
-            event.sender.send(IPC_CHANNELS.authSuccess);
-        } else {
-            redirectToAuth(event);
-        }
-    } catch (error) {
-        // Unexpected auth failure
-        if (error.message !== "Not authorized") {
-            console.error("Auth error:", error);
-        }
-    }
-});
-
-ipcMain.handle(IPC_CHANNELS.getFolders, async (event, parentId = 'root', pageToken = null, customTimeout = null) => {
-    return handleDriveRequest(event, 'folders', getFolders, parentId, pageToken, customTimeout);
-});
-
-ipcMain.handle(IPC_CHANNELS.searchFolders, async (event, query, pageToken = null) => {
-    return handleDriveRequest(event, 'folders', searchFolders, query, pageToken);
-});
-
-ipcMain.handle(IPC_CHANNELS.getFiles, async (event, folderId = 'root', pageToken = null, customTimeout = null) => {
-    return handleDriveRequest(event, 'files', getFiles, folderId, pageToken, customTimeout);
-});
-
-// Rename execution use case lives in features/rename; the shared domain module
-// (src/shared/domain/renameOperations.mjs) is the single source of transform rules.
-ipcMain.handle(
-    IPC_CHANNELS.executeOperation,
-    createExecuteOperationHandler({ renameFile })
-);
-
-ipcMain.handle(IPC_CHANNELS.undoRename, async (event, fileId, oldName) => {
-    try {
-        const renamed = await renameFile(fileId, oldName);
-        return !!renamed;
-    } catch (error) {
-        console.error("Error undoing rename:", error);
-        event.sender.send(IPC_CHANNELS.updateStatus, `Failed to undo rename: ${error.message}`);
-        return false;
-    }
 });

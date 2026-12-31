@@ -27,18 +27,36 @@ CI runs on GitHub Actions (`.github/workflows/ci.yml`): Node 22, `pnpm run test:
 Node >= 22.12 is required because main-process files load shared `.mjs` modules
 via `require(esm)`.
 
-## Repository map (as of Phase 2 refactor)
+## Repository map (as of Phase 3 refactor)
 
 ```text
 src/
   main/                          # Electron main process (CommonJS)
-    main.js                      # bootstrap + window/IPC registration
+    main.js                      # bootstrap only (app lifecycle + window creation)
     preload.js                   # exposes globalThis.electronAPI
-    driveApi.js                  # Google Drive API adapter (auth, quota, list, rename)
+    app/
+      createWindow.js            # BrowserWindow factory
+      registerIpc.js             # composition root: wires services + feature IPC registration
     features/
+      auth/
+        authService.js           # token load/save + OAuth authorize (injectable deps)
+        authIpc.js               # check-auth/authorize/app path IPC handlers
+        __tests__/
+      drive/
+        driveApi.js              # Google Drive API adapter factory (list/search/rename)
+        driveIpc.js              # get-folders/search-folders/get-files IPC + result mapping
+        __tests__/
       rename/
-        executeOperation.js      # IPC handler factory for execute-operation
-        __tests__/executeOperation.test.js
+        executeOperation.js      # execute-operation IPC handler factory
+        renameIpc.js             # registers execute-operation + undo-rename
+        __tests__/
+      window/
+        windowIpc.js             # minimize/maximize/close/show-submenu IPC
+        menuTemplates.js         # native submenu templates (injectable openExternal)
+        __tests__/
+    lib/
+      networkErrors.js           # isNetworkError / throwNetworkError
+      authEvents.js              # redirectToAuth(event)
   renderer/                      # React app (ESM, Vite)
     app/                         # composition root only
       main.jsx  App.jsx  store.js  rootReducer.js  index.css
@@ -61,10 +79,11 @@ test/e2e/                        # Playwright Electron e2e specs
 playwright.config.ts             # Playwright config (testDir: test/e2e)
 ```
 
-Refactor roadmap (Phase 0–2 done):
-- Phase 3 (next): split main process into feature modules (auth, drive, rename,
-  window), move all IPC registration out of `main.js`.
-- Phase 4: enforce import boundaries, per-feature README/AGENTS files.
+Refactor roadmap (Phase 0–3 done):
+- Phase 4 (next): enforce import boundaries (lint), per-feature README/AGENTS
+  files, PR checklist.
+- Optional later: hardening Electron (`contextIsolation` + `contextBridge`,
+  IPC payload validation), TypeScript migration.
 
 ## Architecture rules (do not break)
 
@@ -100,10 +119,16 @@ Refactor roadmap (Phase 0–2 done):
    `globalThis.electronAPI`). Add new bridge methods to `preload.js` and
    `apiClient.mjs` together, and update `src/renderer/__tests__/setup.js`.
 
-5. **Main-process use cases are testable without Electron.**
-   Inject dependencies (e.g. `createExecuteOperationHandler({ renameFile })`)
-   instead of importing `electron` inside feature logic. Keep `main.js` as
-   composition/registration only.
+5. **Main-process features mirror the renderer feature-first layout.**
+   - `main.js` is bootstrap only (app lifecycle + window creation).
+   - Each capability lives in `src/main/features/<feature>/` with services as
+     factories and `*Ipc.js` registration modules. All IPC registration is wired
+     in the composition root `src/main/app/registerIpc.js`, never in `main.js`.
+   - Inject dependencies (Electron APIs, Google SDK, filesystem) into
+     services/handlers instead of importing `electron` inside feature logic, so
+     they are testable under `// @vitest-environment node` without Electron.
+   - Shared main-only helpers live in `src/main/lib/` (network error mapping,
+     `redirectToAuth`). Channel names still come from `shared/contracts/ipc.mjs`.
 
 6. **Shared modules are ESM (`.mjs`)** because the renderer is ESM. The main
    process stays CommonJS and loads shared modules via `require(...)` (Node
