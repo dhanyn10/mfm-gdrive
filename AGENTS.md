@@ -52,6 +52,17 @@ When adding generated/type-only/bootstrap files, update both Vitest coverage
 exclude lists in `vite.config.mjs` and Sonar `sonar.exclusions` /
 `sonar.coverage.exclusions` in `sonar-project.properties`.
 
+Quality gate enforcement:
+- Vitest coverage thresholds in `vite.config.mjs`: statements 90, branches 82,
+  functions 85, lines 90. `pnpm run coverage` fails below these.
+- `sonar.yml` runs `SonarSource/sonarqube-quality-gate-action` after the scan
+  (uses only `SONAR_TOKEN`); the job fails if the SonarCloud quality gate fails.
+  Steps are skipped on fork/dependabot PRs where repository secrets are absent.
+- Manual repository settings (not stored in git): protect `master` and require
+  checks `Unit Tests (Linux)`, `Unit Tests (Windows)`, `E2E Tests (Linux)`,
+  `E2E Tests (Windows)`, and `SonarCloud Scan`; set SonarCloud New Code period
+  to reference branch `master`.
+
 ## Security notes
 
 - **CSP:** production `index.html` uses strict CSP (`script-src 'self'`, no
