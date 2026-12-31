@@ -19,6 +19,7 @@ pnpm run build       # build main + Vite renderer -> dist-main/, dist-vite/
 pnpm run test:run    # Vitest single run (use this before finishing a task)
 pnpm test            # Vitest watch mode
 pnpm run coverage    # Vitest with v8 coverage
+pnpm run verify      # typecheck + coverage + build
 pnpm run build && pnpm run test:e2e   # Playwright Electron e2e (needs display / xvfb on Linux)
 ```
 
@@ -36,8 +37,18 @@ and pull requests targeting `master`:
   Playwright on Windows, uploads `playwright-report-windows`.
 - `.github/workflows/sonar.yml` — **SonarCloud Scan**: triggered directly on
   push/pull request to `master`; runs `pnpm run coverage` itself to produce
-  `coverage/lcov.info`, then runs the scanner with `SONAR_TOKEN`. No
-  `GITHUB_TOKEN` is used anywhere (no cross-workflow artifact download).
+  `coverage/lcov.info`, then runs the scanner + quality gate with `SONAR_TOKEN`.
+  No `GITHUB_TOKEN` is used anywhere (no cross-workflow artifact download).
+
+Additional security/supply-chain workflows:
+- `.github/workflows/codeql.yml` — CodeQL JS/TS analysis (`build-mode: none`) on
+  push/PR to `master` + weekly schedule.
+- `.github/workflows/security-audit.yml` — weekly + manual `pnpm audit
+  --audit-level=high` (high/critical gate; currently 0).
+- `unit-tests-linux.yml` also runs `pnpm audit --audit-level=high`.
+- Unit & Sonar workflows set `ELECTRON_SKIP_BINARY_DOWNLOAD=1`; e2e workflows
+  cache the Electron binary via `actions/cache`.
+- Dependabot groups minor/patch updates for npm packages and GitHub Actions.
 
 `dist-main/` and `dist-vite/` are generated build output (gitignored); never edit
 them by hand.

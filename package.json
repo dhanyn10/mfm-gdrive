@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "test": "vitest",
     "test:run": "vitest run",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "verify": "pnpm run typecheck && pnpm run coverage && pnpm run build"
   },
   "build": {
     "appId": "com.dhanyn.mfmgdrive",
