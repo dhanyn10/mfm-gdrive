@@ -3,6 +3,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { addNotification } from './uiSlice';
 import { showToast } from '../utils/toast';
 import ErrorToastContent from '../components/common/ErrorToastContent';
+import { apiClient } from '@shared/lib/apiClient';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -46,7 +47,7 @@ export const fetchFolders = createAsyncThunk(
       });
 
       const data = await Promise.race([
-        globalThis.electronAPI?.getFolders(parentId, pageToken, customTimeout),
+        apiClient.getFolders(parentId, pageToken, customTimeout),
         timeoutFallback
       ]);
 
@@ -84,7 +85,7 @@ export const fetchFiles = createAsyncThunk(
       });
 
       const data = await Promise.race([
-        globalThis.electronAPI?.getFiles(folderId, pageToken, customTimeout),
+        apiClient.getFiles(folderId, pageToken, customTimeout),
         timeoutFallback
       ]);
 
@@ -114,7 +115,7 @@ export const searchFolders = createAsyncThunk(
     if (!query) return { folders: [], nextPageToken: null };
     dispatch(setSearchingFolders(true));
     try {
-      const data = await globalThis.electronAPI?.searchFolders(query, pageToken);
+      const data = await apiClient.searchFolders(query, pageToken);
       if (!data || handleDriveError(data, dispatch)) {
         return { folders: [], nextPageToken: null };
       }

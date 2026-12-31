@@ -2,25 +2,26 @@ import MinusIcon from '../../../assets/minus.svg?react';
 import SquareIcon from '../../../assets/square.svg?react';
 import TimesIcon from '../../../assets/times.svg?react';
 import appIcon from '../../../assets/icon.png';
+import { apiClient } from '@shared/lib/apiClient';
 
 function TitleBar() {
   const handleMinimize = () => {
-    globalThis.electronAPI?.minimizeWindow();
+    apiClient.minimizeWindow();
   };
 
   const handleMaximize = () => {
-    globalThis.electronAPI?.maximizeWindow();
+    apiClient.maximizeWindow();
   };
 
   const handleClose = () => {
-    globalThis.electronAPI?.closeWindow();
+    apiClient.closeWindow();
   };
 
   const handleMenuClick = (menuLabel, e) => {
       // In a real implementation, you'd calculate exact x/y or just let main process handle it via a custom event
       // This is a simplified version of the native context menu approach
       const rect = e.currentTarget.getBoundingClientRect();
-      globalThis.electronAPI?.showSubmenu(menuLabel, Math.round(rect.left), Math.round(rect.bottom));
+      apiClient.showSubmenu(menuLabel, Math.round(rect.left), Math.round(rect.bottom));
   };
 
   return (

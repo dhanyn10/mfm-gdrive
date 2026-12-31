@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { markAllNotificationsRead, removeNotification, setHoveredFileId, setNotificationDropdownOpen } from '../store/uiSlice';
 import { triggerRefresh } from '../store/driveSlice';
+import { apiClient } from '@shared/lib/apiClient';
 import BellIcon from '../../../assets/bell.svg?react';
 
 function NotificationDropdown({ count }) {
@@ -23,16 +24,14 @@ function NotificationDropdown({ count }) {
 
   const handleUndo = async (e, notifId, fileId, oldName) => {
     e.stopPropagation();
-    if (globalThis.electronAPI && globalThis.electronAPI.undoRename) {
-       const success = await globalThis.electronAPI.undoRename(fileId, oldName);
-       if (success) {
-           dispatch(triggerRefresh());
-           setSwipingOutId(notifId);
-           setTimeout(() => {
-               dispatch(removeNotification(notifId));
-               setSwipingOutId(null);
-           }, 300);
-       }
+    const success = await apiClient.undoRename(fileId, oldName);
+    if (success) {
+        dispatch(triggerRefresh());
+        setSwipingOutId(notifId);
+        setTimeout(() => {
+            dispatch(removeNotification(notifId));
+            setSwipingOutId(null);
+        }, 300);
     }
   };
 

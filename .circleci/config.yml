@@ -26,6 +26,9 @@ jobs:
           paths:
             - ~/.local/share/pnpm/store
       - run:
+          name: Run unit tests
+          command: pnpm run test:run
+      - run:
           name: Build Electron apps (Vite + React)
           command: |
             # Build for Linux since we are in a Linux environment

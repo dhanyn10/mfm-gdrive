@@ -9,6 +9,7 @@ import ExecuteSidebar from './components/ExecuteSidebar';
 import SidebarResizer from './components/SidebarResizer';
 import { setAuthorized, setAuthorizing } from './store/authSlice';
 import { addNotification } from './store/uiSlice';
+import { apiClient } from '@shared/lib/apiClient';
 
 function App() {
   const dispatch = useDispatch();
@@ -24,7 +25,7 @@ function App() {
     const checkAuth = async () => {
       dispatch(setAuthorizing());
       try {
-        const authorized = await globalThis.electronAPI?.checkAuth();
+        const authorized = await apiClient.checkAuth();
         if (authorized !== undefined) {
           dispatch(setAuthorized(authorized));
         }
@@ -39,20 +40,20 @@ function App() {
     // Setup global listeners (auth status updates, notifications from main)
     let removeUpdateStatus, removeAuthSuccess, removeAuthRequired, removeOperationComplete;
 
-    removeUpdateStatus = globalThis.electronAPI?.onUpdateStatus((status) => {
+    removeUpdateStatus = apiClient.onUpdateStatus((status) => {
       dispatch(addNotification({ message: status, type: 'info' }));
     });
 
-    removeAuthSuccess = globalThis.electronAPI?.onAuthSuccess(() => {
+    removeAuthSuccess = apiClient.onAuthSuccess(() => {
       dispatch(setAuthorized(true));
       dispatch(addNotification({ message: "Successfully authorized with Google Drive", type: "success" }));
     });
 
-    removeAuthRequired = globalThis.electronAPI?.onAuthRequired(() => {
+    removeAuthRequired = apiClient.onAuthRequired(() => {
       dispatch(setAuthorized(false));
     });
 
-    removeOperationComplete = globalThis.electronAPI?.onOperationComplete((data) => {
+    removeOperationComplete = apiClient.onOperationComplete((data) => {
         if (typeof data === 'string') {
             dispatch(addNotification({ message: data, type: "success" }));
         } else if (data?.newName && data?.oldName) {

@@ -3,49 +3,50 @@
  * It has access to web APIs as well as Electron's renderer process modules
  * and some polyfilled Node.js functions.
  *
- * This script is used to securely expose specific Node.js functionalities
- * to the renderer process, following Electron's security best practices
- * when contextIsolation is enabled (though it's currently disabled in this project).
+ * This script exposes a limited IPC API to the renderer. Channel names come
+ * from the shared contract (src/shared/contracts/ipc.mjs) so main, preload and
+ * renderer never drift apart.
  *
  * See: https://www.electronjs.org/docs/latest/tutorial/sandbox
  */
 const { ipcRenderer } = require('electron');
+const { IPC_CHANNELS } = require('../shared/contracts/ipc.mjs');
+
+const subscribe = (channel, callback) => {
+  const handler = (_event, value) => callback(value);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+};
+
+const subscribeNoArg = (channel, callback) => {
+  const handler = () => callback();
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+};
 
 // Expose a limited set of IPC functions to the renderer process.
-// This is a secure way to allow communication between the main and renderer processes.
 globalThis.electronAPI = {
-  getUserDataPath: () => ipcRenderer.invoke('get-user-data-path'),
-  checkAuth: () => ipcRenderer.invoke('check-auth'),
-  authorize: () => ipcRenderer.send('authorize'),
-  getFolders: (parentId, pageToken, customTimeout) => ipcRenderer.invoke('get-folders', parentId, pageToken, customTimeout),
-  searchFolders: (query, pageToken) => ipcRenderer.invoke('search-folders', query, pageToken),
-  getFiles: (folderId, pageToken, customTimeout) => ipcRenderer.invoke('get-files', folderId, pageToken, customTimeout),
-  executeOperation: (operation, params, files) => ipcRenderer.invoke('execute-operation', operation, params, files),
-  undoRename: (fileId, oldName) => ipcRenderer.invoke('undo-rename', fileId, oldName),
-  minimizeWindow: () => ipcRenderer.send('minimize-window'),
-  maximizeWindow: () => ipcRenderer.send('maximize-window'),
-  closeWindow: () => ipcRenderer.send('close-window'),
-  showSubmenu: (label, x, y) => ipcRenderer.send('show-submenu', label, x, y),
+  getUserDataPath: () => ipcRenderer.invoke(IPC_CHANNELS.getUserDataPath),
+  checkAuth: () => ipcRenderer.invoke(IPC_CHANNELS.checkAuth),
+  authorize: () => ipcRenderer.send(IPC_CHANNELS.authorize),
+  getFolders: (parentId, pageToken, customTimeout) =>
+    ipcRenderer.invoke(IPC_CHANNELS.getFolders, parentId, pageToken, customTimeout),
+  searchFolders: (query, pageToken) =>
+    ipcRenderer.invoke(IPC_CHANNELS.searchFolders, query, pageToken),
+  getFiles: (folderId, pageToken, customTimeout) =>
+    ipcRenderer.invoke(IPC_CHANNELS.getFiles, folderId, pageToken, customTimeout),
+  executeOperation: (operation, params, files) =>
+    ipcRenderer.invoke(IPC_CHANNELS.executeOperation, operation, params, files),
+  undoRename: (fileId, oldName) =>
+    ipcRenderer.invoke(IPC_CHANNELS.undoRename, fileId, oldName),
+  minimizeWindow: () => ipcRenderer.send(IPC_CHANNELS.minimizeWindow),
+  maximizeWindow: () => ipcRenderer.send(IPC_CHANNELS.maximizeWindow),
+  closeWindow: () => ipcRenderer.send(IPC_CHANNELS.closeWindow),
+  showSubmenu: (label, x, y) => ipcRenderer.send(IPC_CHANNELS.showSubmenu, label, x, y),
 
   // Event Listeners from Main to Renderer
-  onUpdateStatus: (callback) => {
-    const handler = (_event, value) => callback(value);
-    ipcRenderer.on('update-status', handler);
-    return () => ipcRenderer.removeListener('update-status', handler);
-  },
-  onAuthSuccess: (callback) => {
-    const handler = () => callback();
-    ipcRenderer.on('auth-success', handler);
-    return () => ipcRenderer.removeListener('auth-success', handler);
-  },
-  onAuthRequired: (callback) => {
-    const handler = () => callback();
-    ipcRenderer.on('auth-required', handler);
-    return () => ipcRenderer.removeListener('auth-required', handler);
-  },
-  onOperationComplete: (callback) => {
-    const handler = (_event, msg) => callback(msg);
-    ipcRenderer.on('operation-complete', handler);
-    return () => ipcRenderer.removeListener('operation-complete', handler);
-  },
+  onUpdateStatus: (callback) => subscribe(IPC_CHANNELS.updateStatus, callback),
+  onAuthSuccess: (callback) => subscribeNoArg(IPC_CHANNELS.authSuccess, callback),
+  onAuthRequired: (callback) => subscribeNoArg(IPC_CHANNELS.authRequired, callback),
+  onOperationComplete: (callback) => subscribe(IPC_CHANNELS.operationComplete, callback),
 };

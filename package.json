@@ -15,6 +15,7 @@
     "app:dist": "pnpm run build && electron-builder --publish=never",
     "wdio": "wdio run ./wdio.conf.ts",
     "test": "vitest",
+    "test:run": "vitest run",
     "coverage": "vitest run --coverage"
   },
   "build": {
@@ -35,6 +36,7 @@
     "files": [
       "dist-vite/**/*",
       "src/main/**/*",
+      "src/shared/**/*",
       "assets/**/*",
       "package.json",
       "credentials.json",

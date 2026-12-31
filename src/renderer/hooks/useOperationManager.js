@@ -22,6 +22,21 @@ export const useOperationManager = () => {
     if (op !== 'slice') dispatch(setSlicePreview({ active: false }));
   };
 
+  // Single place that maps form state to the params shape understood by the
+  // shared rename domain (used for both preview and execution).
+  const buildOperationParams = () => {
+    if (operation === 'replace') {
+      return { search: replaceTarget, replace: replaceWith };
+    }
+    if (operation === 'slice') {
+      return { start: sliceStart, end: sliceEnd || undefined };
+    }
+    if (operation === 'pad') {
+      return { position: 'start', count: Number.parseInt(padCount, 10), char: '0' };
+    }
+    return {};
+  };
+
   // Sync operation state to Redux for general previews
   useEffect(() => {
     if (!operation) {
@@ -29,16 +44,7 @@ export const useOperationManager = () => {
       return;
     }
 
-    let params = {};
-    if (operation === 'replace') {
-      params = { search: replaceTarget, replace: replaceWith };
-    } else if (operation === 'slice') {
-      params = { start: sliceStart, end: sliceEnd || undefined };
-    } else if (operation === 'pad') {
-      params = { position: 'start', count: Number.parseInt(padCount, 10), char: '0' };
-    }
-
-    dispatch(setOperationPreview({ active: true, type: operation, params }));
+    dispatch(setOperationPreview({ active: true, type: operation, params: buildOperationParams() }));
   }, [operation, replaceTarget, replaceWith, sliceStart, sliceEnd, padCount, dispatch]);
 
   // Sync slice indices to Redux for specific slice UI
@@ -49,18 +55,10 @@ export const useOperationManager = () => {
   }, [operation, sliceStart, sliceEnd, dispatch]);
 
   const getExecutionParams = () => {
-    if (operation === 'replace') {
-      if (!replaceTarget) return null;
-      return { search: replaceTarget, replace: replaceWith };
-    }
-    if (operation === 'slice') {
-      return { start: sliceStart, end: sliceEnd || undefined };
-    }
-    if (operation === 'pad') {
-      if (!padCount) return null;
-      return { position: 'start', count: Number.parseInt(padCount, 10), char: '0' };
-    }
-    return null;
+    if (operation === 'replace' && !replaceTarget) return null;
+    if (operation === 'pad' && !padCount) return null;
+    if (!operation) return null;
+    return buildOperationParams();
   };
 
   return {
