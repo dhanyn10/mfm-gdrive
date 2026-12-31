@@ -15,6 +15,8 @@ export class IpcValidationError extends Error {
   }
 }
 
+type RenameOperation = 'replace' | 'slice' | 'pad';
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -28,6 +30,12 @@ const isOptionalFiniteNumber = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
   (typeof value === 'number' && Number.isFinite(value));
+
+const isRenameOperation = (value: unknown): value is RenameOperation =>
+  value === 'replace' || value === 'slice' || value === 'pad';
+
+const isValidPadPosition = (value: unknown): boolean =>
+  value === undefined || value === null || value === 'start' || value === 'end';
 
 export function assertDriveListRequest({
   parentId,
@@ -49,16 +57,63 @@ export function assertDriveListRequest({
   }
 }
 
+function assertReplaceParams(params: Record<string, unknown>): void {
+  if (typeof params.search !== 'string') {
+    throw new IpcValidationError('replace.search must be a string');
+  }
+  if (!isOptionalString(params.replace)) {
+    throw new IpcValidationError('replace.replace must be a string or null');
+  }
+}
+
+function assertSliceParams(params: Record<string, unknown>): void {
+  if (!isOptionalFiniteNumber(params.start)) {
+    throw new IpcValidationError('slice.start must be a finite number');
+  }
+  if (!isOptionalFiniteNumber(params.end)) {
+    throw new IpcValidationError('slice.end must be a finite number');
+  }
+}
+
+function assertPadParams(params: Record<string, unknown>): void {
+  if (!isOptionalFiniteNumber(params.count)) {
+    throw new IpcValidationError('pad.count must be a finite number');
+  }
+  if (!isOptionalString(params.char)) {
+    throw new IpcValidationError('pad.char must be a string');
+  }
+  if (!isValidPadPosition(params.position)) {
+    throw new IpcValidationError("pad.position must be 'start' or 'end'");
+  }
+}
+
+function isValidFileEntry(file: unknown): boolean {
+  return (
+    isPlainObject(file) &&
+    isNonEmptyString(file.id) &&
+    typeof file.name === 'string'
+  );
+}
+
+function assertFilesPayload(files: unknown): void {
+  if (!Array.isArray(files)) {
+    throw new IpcValidationError('files must be an array');
+  }
+  files.forEach((file, index) => {
+    if (!isValidFileEntry(file)) {
+      throw new IpcValidationError(
+        `files[${index}] must have a non-empty string id and string name`
+      );
+    }
+  });
+}
+
 export function assertExecuteOperationRequest(
   operation: unknown,
   params: unknown,
   files: unknown
 ): void {
-  if (
-    operation !== 'replace' &&
-    operation !== 'slice' &&
-    operation !== 'pad'
-  ) {
+  if (!isRenameOperation(operation)) {
     throw new IpcValidationError(`Unsupported operation: ${String(operation)}`);
   }
   if (!isPlainObject(params)) {
@@ -66,50 +121,14 @@ export function assertExecuteOperationRequest(
   }
 
   if (operation === 'replace') {
-    if (typeof params.search !== 'string') {
-      throw new IpcValidationError('replace.search must be a string');
-    }
-    if (!isOptionalString(params.replace)) {
-      throw new IpcValidationError('replace.replace must be a string or null');
-    }
+    assertReplaceParams(params);
   } else if (operation === 'slice') {
-    if (!isOptionalFiniteNumber(params.start)) {
-      throw new IpcValidationError('slice.start must be a finite number');
-    }
-    if (!isOptionalFiniteNumber(params.end)) {
-      throw new IpcValidationError('slice.end must be a finite number');
-    }
-  } else if (operation === 'pad') {
-    if (!isOptionalFiniteNumber(params.count)) {
-      throw new IpcValidationError('pad.count must be a finite number');
-    }
-    if (!isOptionalString(params.char)) {
-      throw new IpcValidationError('pad.char must be a string');
-    }
-    if (
-      params.position !== undefined &&
-      params.position !== null &&
-      params.position !== 'start' &&
-      params.position !== 'end'
-    ) {
-      throw new IpcValidationError("pad.position must be 'start' or 'end'");
-    }
+    assertSliceParams(params);
+  } else {
+    assertPadParams(params);
   }
 
-  if (!Array.isArray(files)) {
-    throw new IpcValidationError('files must be an array');
-  }
-  files.forEach((file, index) => {
-    if (
-      !isPlainObject(file) ||
-      !isNonEmptyString(file.id) ||
-      typeof file.name !== 'string'
-    ) {
-      throw new IpcValidationError(
-        `files[${index}] must have a non-empty string id and string name`
-      );
-    }
-  });
+  assertFilesPayload(files);
 }
 
 export function assertUndoRenameRequest(fileId: unknown, oldName: unknown): void {

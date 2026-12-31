@@ -2,11 +2,13 @@
  * A reusable component for the Drive network error toast.
  * Encapsulates the icon and the collapsible detailed error message.
  */
-const ErrorToastContent = ({ error }: { error: string }) => {
+const ErrorToastContent = ({ error }: Readonly<{ error: string }>) => {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
       {/* Warning Icon */}
       <svg
+        aria-hidden="true"
+        focusable="false"
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         viewBox="0 0 24 24"

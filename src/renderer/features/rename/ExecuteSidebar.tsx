@@ -22,12 +22,12 @@ const ReplaceParams = ({
   setReplaceTarget,
   replaceWith,
   setReplaceWith,
-}: {
+}: Readonly<{
   replaceTarget: string;
   setReplaceTarget: Dispatch<SetStateAction<string>>;
   replaceWith: string;
   setReplaceWith: Dispatch<SetStateAction<string>>;
-}) => (
+}>) => (
   <>
     <div>
       <label htmlFor="replaceTarget" className="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Target text</label>
@@ -49,13 +49,13 @@ const SliceParams = ({
   sliceEnd,
   setSliceEnd,
   maxSliceLength,
-}: {
+}: Readonly<{
   sliceStart: number;
   setSliceStart: Dispatch<SetStateAction<number>>;
   sliceEnd: number;
   setSliceEnd: Dispatch<SetStateAction<number>>;
   maxSliceLength: number;
-}) => {
+}>) => {
   const handleSliceStart = (e: ChangeEvent<HTMLInputElement>) => {
     const v = Number.parseInt(e.target.value, 10);
     setSliceStart(v);
@@ -109,10 +109,10 @@ const SliceParams = ({
 const PadParams = ({
   padCount,
   setPadCount,
-}: {
+}: Readonly<{
   padCount: string;
   setPadCount: Dispatch<SetStateAction<string>>;
-}) => (
+}>) => (
   <div>
     <label htmlFor="padCount" className="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Count</label>
     <input id="padCount" type="number" value={padCount} onChange={(e) => setPadCount(e.target.value)} className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" required min="1" />
@@ -163,7 +163,7 @@ function ExecuteSidebar() {
   };
 
   const handleExecutionError = (errorInfo: ExecutionErrorInfo) => {
-    const errorMsg = `Execution failed: ${errorInfo.error || errorInfo.message || String(errorInfo)}`;
+    const errorMsg = `Execution failed: ${errorInfo.error || errorInfo.message || 'Unknown error'}`;
     if (errorInfo.errorCode === 'ETIMEDOUT' || errorInfo.errorCode === 'NETWORK_ERROR') {
       showToast({
         component: <ErrorToastContent error={errorMsg} />,
@@ -223,7 +223,7 @@ function ExecuteSidebar() {
           type="button"
         >
           {currentOperationLabel}
-          <svg className="w-2.5 h-2.5 ms-3" fill="none" viewBox="0 0 10 6">
+          <svg aria-hidden="true" focusable="false" className="w-2.5 h-2.5 ms-3" fill="none" viewBox="0 0 10 6">
             <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m1 1 4 4 4-4"/>
           </svg>
         </button>
