@@ -58,7 +58,7 @@ describe('FolderList Component', () => {
     
     render(<FolderList />, { preloadedState: selectedState });
 
-    const folderItem = (await screen.findByText('Important Folder A')).closest('li');
+    const folderItem = (await screen.findByText('Important Folder A')).closest('button');
     expect(folderItem.className).toContain('text-blue-600');
 
     // Wait for the useEffect with timeout to trigger scrollIntoView

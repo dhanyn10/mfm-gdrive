@@ -6,6 +6,7 @@ import { addNotification } from '../store/uiSlice';
 import { showToast } from '../utils/toast';
 import ErrorToastContent from './common/ErrorToastContent';
 import { useOperationManager } from '../hooks/useOperationManager';
+import { apiClient } from '@shared/lib/apiClient';
 
 /**
  * Sub-component for Replace Text operation parameters.
@@ -137,7 +138,7 @@ function ExecuteSidebar() {
 
     setIsExecuting(true);
     try {
-      const result = await globalThis.electronAPI?.executeOperation(operation, executionParams, targetFiles);
+      const result = await apiClient.executeOperation(operation, executionParams, targetFiles);
       if (!result) return;
       if (result.error) {
           handleExecutionError(result);

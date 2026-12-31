@@ -1,22 +1,30 @@
 import '@testing-library/jest-dom';
 import { vi } from 'vitest';
 
-// Mock Electron API
+// Mock Electron API exposed by src/main/preload.js.
+// Keep this list in sync with preload.js whenever the IPC bridge changes.
+const createUnsubscribe = () => vi.fn();
+
 globalThis.electronAPI = {
+  getUserDataPath: vi.fn().mockResolvedValue('C:\\test-user-data'),
+  checkAuth: vi.fn().mockResolvedValue(false),
+  authorize: vi.fn(),
   getFolders: vi.fn().mockResolvedValue({ folders: [], nextPageToken: null }),
-  getFiles: vi.fn().mockResolvedValue({ files: [], nextPageToken: null }),
   searchFolders: vi.fn().mockResolvedValue({ folders: [], nextPageToken: null }),
-  openExternal: vi.fn().mockResolvedValue({ success: true }),
-  showItemInFolder: vi.fn().mockResolvedValue({ success: true }),
-  downloadFile: vi.fn().mockResolvedValue({ success: true }),
-  deleteFile: vi.fn().mockResolvedValue({ success: true }),
-  renameFile: vi.fn().mockResolvedValue({ success: true }),
-  createFolder: vi.fn().mockResolvedValue({ success: true }),
-  onDownloadProgress: vi.fn(),
-  onDownloadComplete: vi.fn(),
-  onDownloadError: vi.fn(),
-  removeDownloadListeners: vi.fn(),
+  getFiles: vi.fn().mockResolvedValue({ files: [], nextPageToken: null }),
+  executeOperation: vi.fn().mockResolvedValue([]),
+  undoRename: vi.fn().mockResolvedValue(false),
+  minimizeWindow: vi.fn(),
+  maximizeWindow: vi.fn(),
+  closeWindow: vi.fn(),
+  showSubmenu: vi.fn(),
+  onUpdateStatus: vi.fn(createUnsubscribe),
+  onAuthSuccess: vi.fn(createUnsubscribe),
+  onAuthRequired: vi.fn(createUnsubscribe),
+  onOperationComplete: vi.fn(createUnsubscribe),
 };
 
 // Mock ScrollIntoView as it's not implemented in JSDOM
-Element.prototype.scrollIntoView = vi.fn();
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView = vi.fn();
+}

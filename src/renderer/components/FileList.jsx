@@ -11,6 +11,7 @@ import {
 import { toggleExecute } from '../store/uiSlice';
 import { Spinner } from './common/Spinner';
 import Pagination from './common/Pagination';
+import { getRenamedFileName } from '@shared/domain/renameOperations.mjs';
 import GoogleDriveIcon from '../../../assets/google-drive.svg?react';
 import CheckSquareIcon from '../../../assets/check-square.svg?react';
 import MinusSquareIcon from '../../../assets/minus-square.svg?react';
@@ -46,38 +47,6 @@ function FileList() {
 
 
   const hasSelections = selectedFileIds.length > 0;
-
-  // Replicate logic from src/main/fileOperations.js for previewing
-
-  const getPreviewName = (originalName) => {
-    if (!operationPreview.active) return originalName;
-    const { type, params } = operationPreview;
-
-    if (type === 'replace') {
-      if (!params.search) return originalName;
-      return originalName.replaceAll(params.search, params.replace || '');
-    } else if (type === 'slice') {
-      const { start, end } = params;
-      if (start === undefined || start === null) return originalName;
-      if (end === undefined || end === null) {
-        return originalName.slice(0, start);
-      }
-      return originalName.slice(0, start) + originalName.slice(end);
-    } else if (type === 'pad') {
-      const { count, char, position } = params;
-      if (!count || !char) return originalName;
-      return originalName.replaceAll(/\d+/g, (match) => {
-        if (match.length >= count) return match;
-        if (position === 'start') {
-          return match.padStart(count, char);
-        } else {
-          return match.padEnd(count, char);
-        }
-      });
-    }
-
-    return originalName;
-  };
 
   useEffect(() => {
     if (selectedFolderId) {
@@ -146,7 +115,10 @@ function FileList() {
           const isSelected = !isNotificationDropdownOpen && actuallySelected;
           const isHoveredNotif = isNotificationDropdownOpen && file.id === hoveredFileId;
 
-          const previewName = actuallySelected && operationPreview.active ? getPreviewName(file.name) : null;
+          // Preview uses the shared domain transform so it can never drift from execution.
+          const previewName = actuallySelected && operationPreview.active
+            ? getRenamedFileName(file.name, operationPreview.type, operationPreview.params)
+            : null;
           const hasPreview = previewName !== null && previewName !== file.name;
 
           // Base background styling logic

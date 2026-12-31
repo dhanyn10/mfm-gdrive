@@ -3,6 +3,8 @@
 // Modules to control application life and create native browser window.
 const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('node:path');
+const { IPC_CHANNELS } = require('../shared/contracts/ipc.mjs');
+const { createExecuteOperationHandler } = require('./features/rename/executeOperation');
 
 // Define menu templates
 const menuTemplates = {
@@ -72,24 +74,24 @@ function createWindow() {
 
     // IPC handler to provide the user data path to the renderer process.
     // This is used for storing persistent data like authentication tokens.
-    ipcMain.handle('get-user-data-path', () => {
+    ipcMain.handle(IPC_CHANNELS.getUserDataPath, () => {
         return app.getPath('userData');
     });
 
     // IPC handler to determine the base path for the local token.
     // In development, it's the project root.
     // In a packaged app, it's the directory containing the executable.
-    ipcMain.handle('get-local-token-base-path', () => {
+    ipcMain.handle(IPC_CHANNELS.getLocalTokenBasePath, () => {
         return app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath();
     });
 
     // IPC handlers for window controls
-    ipcMain.on('minimize-window', (event) => {
+    ipcMain.on(IPC_CHANNELS.minimizeWindow, (event) => {
         const window = BrowserWindow.fromWebContents(event.sender);
         window.minimize();
     });
 
-    ipcMain.on('maximize-window', (event) => {
+    ipcMain.on(IPC_CHANNELS.maximizeWindow, (event) => {
         const window = BrowserWindow.fromWebContents(event.sender);
         if (window.isMaximized()) {
             window.unmaximize();
@@ -98,13 +100,13 @@ function createWindow() {
         }
     });
 
-    ipcMain.on('close-window', (event) => {
+    ipcMain.on(IPC_CHANNELS.closeWindow, (event) => {
         const window = BrowserWindow.fromWebContents(event.sender);
         window.close();
     });
 
     // Handler for specific submenu popup
-    ipcMain.on('show-submenu', (event, menuLabel, x, y) => {
+    ipcMain.on(IPC_CHANNELS.showSubmenu, (event, menuLabel, x, y) => {
         const template = menuTemplates[menuLabel];
         if (template) {
             const menu = Menu.buildFromTemplate(template);
@@ -132,11 +134,10 @@ app.on('window-all-closed', function () {
 // code. You can also put them in separate files and require them here.
 
 const { authorize, getFolders, getFiles, searchFolders, renameFile } = require('./driveApi');
-const { sliceText, padText } = require('./fileOperations');
 
 // Helper to redirect to auth view in the renderer
 function redirectToAuth(event) {
-    event?.sender?.send('auth-required');
+    event?.sender?.send(IPC_CHANNELS.authRequired);
 }
 
 /**
@@ -174,16 +175,16 @@ async function handleDriveRequest(event, type, driveFn, ...args) {
 }
 
 // Drive APIs
-ipcMain.handle('check-auth', async () => {
+ipcMain.handle(IPC_CHANNELS.checkAuth, async () => {
     const client = await authorize(null);
     return !!client;
 });
 
-ipcMain.on('authorize', async (event) => {
+ipcMain.on(IPC_CHANNELS.authorize, async (event) => {
     try {
         const client = await authorize(event);
         if (client) {
-            event.sender.send('auth-success');
+            event.sender.send(IPC_CHANNELS.authSuccess);
         } else {
             redirectToAuth(event);
         }
@@ -195,59 +196,32 @@ ipcMain.on('authorize', async (event) => {
     }
 });
 
-ipcMain.handle('get-folders', async (event, parentId = 'root', pageToken = null, customTimeout = null) => {
+ipcMain.handle(IPC_CHANNELS.getFolders, async (event, parentId = 'root', pageToken = null, customTimeout = null) => {
     return handleDriveRequest(event, 'folders', getFolders, parentId, pageToken, customTimeout);
 });
 
-ipcMain.handle('search-folders', async (event, query, pageToken = null) => {
+ipcMain.handle(IPC_CHANNELS.searchFolders, async (event, query, pageToken = null) => {
     return handleDriveRequest(event, 'folders', searchFolders, query, pageToken);
 });
 
-ipcMain.handle('get-files', async (event, folderId = 'root', pageToken = null, customTimeout = null) => {
+ipcMain.handle(IPC_CHANNELS.getFiles, async (event, folderId = 'root', pageToken = null, customTimeout = null) => {
     return handleDriveRequest(event, 'files', getFiles, folderId, pageToken, customTimeout);
 });
 
-ipcMain.handle('execute-operation', async (event, operation, params, files) => {
-    if (!files || files.length === 0) return [];
+// Rename execution use case lives in features/rename; the shared domain module
+// (src/shared/domain/renameOperations.mjs) is the single source of transform rules.
+ipcMain.handle(
+    IPC_CHANNELS.executeOperation,
+    createExecuteOperationHandler({ renameFile })
+);
 
-    let updatedFiles = [];
-    try {
-        for (const file of files) {
-            let newName = file.name;
-            if (operation === 'replace') {
-                newName = file.name.replaceAll(params.search, params.replace || '');
-            } else if (operation === 'slice') {
-                newName = sliceText(file.name, params.start, params.end);
-            } else if (operation === 'pad') {
-                newName = padText(file.name, params.count, params.char, params.position);
-            }
-
-            if (newName !== file.name) {
-                const renamed = await renameFile(file.id, newName);
-                if (renamed) {
-                    updatedFiles.push({ id: file.id, newName: newName });
-                    event.sender.send('operation-complete', { newName, oldName: file.name, fileId: file.id });
-                }
-            }
-        }
-
-        if (updatedFiles.length === 0) {
-            event.sender.send('update-status', `No files needed changes.`);
-        }
-        return updatedFiles;
-    } catch (error) {
-        console.error("Error executing operation:", error);
-        return { error: error.message, errorCode: error.code };
-    }
-});
-
-ipcMain.handle('undo-rename', async (event, fileId, oldName) => {
+ipcMain.handle(IPC_CHANNELS.undoRename, async (event, fileId, oldName) => {
     try {
         const renamed = await renameFile(fileId, oldName);
         return !!renamed;
     } catch (error) {
         console.error("Error undoing rename:", error);
-        event.sender.send('update-status', `Failed to undo rename: ${error.message}`);
+        event.sender.send(IPC_CHANNELS.updateStatus, `Failed to undo rename: ${error.message}`);
         return false;
     }
 });
