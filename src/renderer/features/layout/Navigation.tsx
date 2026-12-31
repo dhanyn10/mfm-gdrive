@@ -1,4 +1,3 @@
-import { useDispatch, useSelector } from 'react-redux';
 import { toggleFolders, toggleExecute, selectIsFoldersOpen, selectIsExecuteSidebarOpen } from './layoutSlice';
 import {
   fetchFolders,
@@ -10,17 +9,18 @@ import {
   selectIsLoadingFiles,
 } from '@/features/drive';
 import { NotificationDropdown, selectUnreadCount } from '@/features/notifications';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
 
 function Navigation() {
-  const dispatch = useDispatch();
-  const isFoldersOpen = useSelector(selectIsFoldersOpen);
-  const isExecuteSidebarOpen = useSelector(selectIsExecuteSidebarOpen);
-  const unreadCount = useSelector(selectUnreadCount);
-  const selectedFileIds = useSelector(selectSelectedFileIds);
-  const currentParentId = useSelector(selectCurrentParentId);
-  const selectedFolderId = useSelector(selectSelectedFolderId);
-  const isLoadingFolders = useSelector(selectIsLoadingFolders);
-  const isLoadingFiles = useSelector(selectIsLoadingFiles);
+  const dispatch = useAppDispatch();
+  const isFoldersOpen = useAppSelector(selectIsFoldersOpen);
+  const isExecuteSidebarOpen = useAppSelector(selectIsExecuteSidebarOpen);
+  const unreadCount = useAppSelector(selectUnreadCount);
+  const selectedFileIds = useAppSelector(selectSelectedFileIds);
+  const currentParentId = useAppSelector(selectCurrentParentId);
+  const selectedFolderId = useAppSelector(selectSelectedFolderId);
+  const isLoadingFolders = useAppSelector(selectIsLoadingFolders);
+  const isLoadingFiles = useAppSelector(selectIsLoadingFiles);
 
   const hasSelections = selectedFileIds.length > 0;
   const isRefreshing = isLoadingFolders || isLoadingFiles;

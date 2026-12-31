@@ -1,6 +1,15 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-const initialState = {
+export interface LayoutState {
+  isFoldersOpen: boolean;
+  isExecuteSidebarOpen: boolean;
+}
+
+interface LayoutRootState {
+  layout: LayoutState;
+}
+
+const initialState: LayoutState = {
   isFoldersOpen: true,
   isExecuteSidebarOpen: false,
 };
@@ -16,7 +25,7 @@ const layoutSlice = createSlice({
         state.isExecuteSidebarOpen = false;
       }
     },
-    setExecuteSidebarOpen: (state, action) => {
+    setExecuteSidebarOpen: (state, action: PayloadAction<boolean>) => {
       state.isExecuteSidebarOpen = action.payload;
       // Mutual exclusivity: if Execute is opened, Folders must be closed
       if (state.isExecuteSidebarOpen) {
@@ -34,7 +43,8 @@ const layoutSlice = createSlice({
 
 export const { toggleFolders, setExecuteSidebarOpen, toggleExecute } = layoutSlice.actions;
 
-export const selectIsFoldersOpen = (state) => state.layout.isFoldersOpen;
-export const selectIsExecuteSidebarOpen = (state) => state.layout.isExecuteSidebarOpen;
+export const selectIsFoldersOpen = (state: LayoutRootState) => state.layout.isFoldersOpen;
+export const selectIsExecuteSidebarOpen = (state: LayoutRootState) =>
+  state.layout.isExecuteSidebarOpen;
 
 export default layoutSlice.reducer;

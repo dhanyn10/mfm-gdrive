@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useEffect, useState, type ReactElement } from 'react';
 import {
   fetchFiles,
   toggleFileSelection,
@@ -8,21 +7,32 @@ import {
   clearAllSelections,
   setPage
 } from './driveSlice';
+import type { OperationPreview, SlicePreview } from '@/features/rename';
 import { Spinner } from '@shared/ui/Spinner';
 import Pagination from '@shared/ui/Pagination';
 import { getRenamedFileName } from '@shared/domain/renameOperations';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import GoogleDriveIcon from '@assets/google-drive.svg?react';
 import CheckSquareIcon from '@assets/check-square.svg?react';
 import MinusSquareIcon from '@assets/minus-square.svg?react';
 
-const DEFAULT_SLICE_PREVIEW = { active: false, start: 0, end: 0 };
-const DEFAULT_OPERATION_PREVIEW = { active: false, type: '', params: {} };
+const DEFAULT_SLICE_PREVIEW: SlicePreview = { active: false, start: 0, end: 0 };
+const DEFAULT_OPERATION_PREVIEW: OperationPreview = { active: false, type: '', params: {} };
+
+interface FileListProps {
+  slicePreview?: SlicePreview;
+  operationPreview?: OperationPreview;
+  isNotificationDropdownOpen?: boolean;
+  hoveredFileId?: string | null;
+  isExecuteSidebarOpen?: boolean;
+  onOpenExecute?: () => void;
+}
 
 /**
  * File list of the selected folder.
  *
  * Cross-feature UI state (rename preview, notification hover, execute sidebar
- * visibility) is passed in by the composition root (`app/App.jsx`) so the drive
+ * visibility) is passed in by the composition root (`app/App.tsx`) so the drive
  * feature does not import other features directly.
  */
 function FileList({
@@ -32,19 +42,19 @@ function FileList({
   hoveredFileId = null,
   isExecuteSidebarOpen = false,
   onOpenExecute = () => {},
-}) {
-  const dispatch = useDispatch();
-  const [lastSelectedIndex, setLastSelectedIndex] = useState(null);
-  const selectedFolderId = useSelector(state => state.drive.selectedFolderId);
+}: FileListProps) {
+  const dispatch = useAppDispatch();
+  const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null);
+  const selectedFolderId = useAppSelector((state) => state.drive.selectedFolderId);
 
-  const files = useSelector(state => state.drive.files);
-  const nextFilesPageToken = useSelector(state => state.drive.nextFilesPageToken);
+  const files = useAppSelector((state) => state.drive.files);
+  const nextFilesPageToken = useAppSelector((state) => state.drive.nextFilesPageToken);
 
-  const isLoading = useSelector(state => state.drive.isLoadingFiles);
-  const selectedFileIds = useSelector(state => state.drive.selectedFileIds);
-  const currentPage = useSelector(state => state.drive.currentPage);
-  const itemsPerPage = useSelector(state => state.drive.itemsPerPage);
-  const refreshTrigger = useSelector(state => state.drive.refreshTrigger);
+  const isLoading = useAppSelector((state) => state.drive.isLoadingFiles);
+  const selectedFileIds = useAppSelector((state) => state.drive.selectedFileIds);
+  const currentPage = useAppSelector((state) => state.drive.currentPage);
+  const itemsPerPage = useAppSelector((state) => state.drive.itemsPerPage);
+  const refreshTrigger = useAppSelector((state) => state.drive.refreshTrigger);
 
   const totalPages = Math.ceil(files.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -56,23 +66,22 @@ function FileList({
     setLastSelectedIndex(null);
   }, [currentPage, selectedFolderId]);
 
-
   const hasSelections = selectedFileIds.length > 0;
 
   useEffect(() => {
     if (selectedFolderId) {
-       dispatch(fetchFiles({ folderId: selectedFolderId }));
+      dispatch(fetchFiles({ folderId: selectedFolderId }));
     }
   }, [selectedFolderId, refreshTrigger, dispatch]);
 
   const handleLoadMore = () => {
-      if (nextFilesPageToken) {
-          dispatch(fetchFiles({ folderId: selectedFolderId, pageToken: nextFilesPageToken, append: true }));
-      }
+    if (selectedFolderId && nextFilesPageToken) {
+      dispatch(fetchFiles({ folderId: selectedFolderId, pageToken: nextFilesPageToken, append: true }));
+    }
   };
 
   const handleSelectAll = () => {
-    const pageIds = currentFiles.map(f => f.id);
+    const pageIds = currentFiles.map((f) => f.id);
     dispatch(selectAllFilesOnPage(pageIds));
   };
 
@@ -80,13 +89,13 @@ function FileList({
     dispatch(clearAllSelections());
   };
 
-  const handleFileClick = (e, index, fileId) => {
+  const handleFileClick = (e: { shiftKey: boolean }, index: number, fileId: string) => {
     if (e.shiftKey && lastSelectedIndex !== null) {
       // Shift+Click logic
       const start = Math.min(lastSelectedIndex, index);
       const end = Math.max(lastSelectedIndex, index);
       const rangeFiles = currentFiles.slice(start, end + 1);
-      const rangeFileIds = rangeFiles.map(f => f.id);
+      const rangeFileIds = rangeFiles.map((f) => f.id);
       dispatch(selectFileRange(rangeFileIds));
     } else {
       // Normal click logic
@@ -95,7 +104,7 @@ function FileList({
     }
   };
 
-  const handlePageChange = (page) => {
+  const handlePageChange = (page: number) => {
     dispatch(setPage(page));
   };
 
@@ -109,7 +118,7 @@ function FileList({
   }
 
   // Main area content logic: Loading, Empty, or File List
-  let mainContent;
+  let mainContent: ReactElement;
   if (isLoading) {
     mainContent = (
       <div className="flex-1 flex justify-center items-center">
@@ -155,7 +164,7 @@ function FileList({
                     <input
                       type="checkbox"
                       checked={actuallySelected}
-                      onChange={(e) => handleFileClick(e.nativeEvent, index, file.id)}
+                      onChange={(e) => handleFileClick(e.nativeEvent as unknown as { shiftKey: boolean }, index, file.id)}
                       className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
                     />
                   </div>
@@ -211,15 +220,15 @@ function FileList({
 
         {/* Server-side load more indicator */}
         {nextFilesPageToken && (
-           <li>
-             <button
-               type="button"
-               onClick={handleLoadMore}
-               className="w-full px-4 py-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 text-center text-blue-500 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
-             >
-               {isLoading ? 'Loading more from Google Drive...' : 'Load more files'}
-             </button>
-           </li>
+          <li>
+            <button
+              type="button"
+              onClick={handleLoadMore}
+              className="w-full px-4 py-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 text-center text-blue-500 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+            >
+              {isLoading ? 'Loading more from Google Drive...' : 'Load more files'}
+            </button>
+          </li>
         )}
       </ul>
     );

@@ -1,10 +1,16 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import type { Dispatch, MouseEvent as ReactMouseEvent, SetStateAction } from 'react';
 
-const SidebarResizer = ({ sidebarWidth, setSidebarWidth }) => {
+interface SidebarResizerProps {
+  sidebarWidth: number;
+  setSidebarWidth: Dispatch<SetStateAction<number>>;
+}
+
+const SidebarResizer = ({ sidebarWidth, setSidebarWidth }: SidebarResizerProps) => {
   const [isResizing, setIsResizing] = useState(false);
   const resizeRef = useRef({ startX: 0, startWidth: 0 });
 
-  const startResizing = useCallback((e) => {
+  const startResizing = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsResizing(true);
     resizeRef.current = { startX: e.clientX, startWidth: sidebarWidth };
@@ -14,7 +20,7 @@ const SidebarResizer = ({ sidebarWidth, setSidebarWidth }) => {
     setIsResizing(false);
   }, []);
 
-  const resize = useCallback((e) => {
+  const resize = useCallback((e: MouseEvent) => {
     if (isResizing) {
       // Calculate delta from the initial drag point.
       // Dragging left (negative delta) increases width, dragging right (positive delta) decreases width.

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
 import { TitleBar } from '@/features/window';
 import { AuthView, setAuthorized, setAuthorizing, selectIsAuthorized } from '@/features/auth';
 import {
@@ -21,16 +20,17 @@ import {
   selectHoveredFileId,
 } from '@/features/notifications';
 import { apiClient } from '@shared/lib/apiClient';
+import { useAppDispatch, useAppSelector } from './hooks';
 
 function App() {
-  const dispatch = useDispatch();
-  const isAuthorized = useSelector(selectIsAuthorized);
-  const isExecuteSidebarOpen = useSelector(selectIsExecuteSidebarOpen);
-  const isFoldersOpen = useSelector(selectIsFoldersOpen);
-  const operationPreview = useSelector(selectOperationPreview);
-  const slicePreview = useSelector(selectSlicePreview);
-  const isNotificationDropdownOpen = useSelector(selectIsNotificationDropdownOpen);
-  const hoveredFileId = useSelector(selectHoveredFileId);
+  const dispatch = useAppDispatch();
+  const isAuthorized = useAppSelector(selectIsAuthorized);
+  const isExecuteSidebarOpen = useAppSelector(selectIsExecuteSidebarOpen);
+  const isFoldersOpen = useAppSelector(selectIsFoldersOpen);
+  const operationPreview = useAppSelector(selectOperationPreview);
+  const slicePreview = useAppSelector(selectSlicePreview);
+  const isNotificationDropdownOpen = useAppSelector(selectIsNotificationDropdownOpen);
+  const hoveredFileId = useAppSelector(selectHoveredFileId);
 
   // Default sidebar width 33.33vw (1/3 of screen)
   const [sidebarWidth, setSidebarWidth] = useState(() => globalThis.innerWidth / 3);
@@ -45,7 +45,7 @@ function App() {
           dispatch(setAuthorized(authorized));
         }
       } catch (error) {
-        console.error("Auth check failed:", error);
+        console.error('Auth check failed:', error);
         dispatch(setAuthorized(false));
       }
     };
@@ -53,7 +53,10 @@ function App() {
     checkAuth();
 
     // Setup global listeners (auth status updates, notifications from main)
-    let removeUpdateStatus, removeAuthSuccess, removeAuthRequired, removeOperationComplete;
+    let removeUpdateStatus: (() => void) | undefined;
+    let removeAuthSuccess: (() => void) | undefined;
+    let removeAuthRequired: (() => void) | undefined;
+    let removeOperationComplete: (() => void) | undefined;
 
     removeUpdateStatus = apiClient.onUpdateStatus((status) => {
       dispatch(addNotification({ message: status, type: 'info' }));
@@ -61,7 +64,9 @@ function App() {
 
     removeAuthSuccess = apiClient.onAuthSuccess(() => {
       dispatch(setAuthorized(true));
-      dispatch(addNotification({ message: "Successfully authorized with Google Drive", type: "success" }));
+      dispatch(
+        addNotification({ message: 'Successfully authorized with Google Drive', type: 'success' })
+      );
     });
 
     removeAuthRequired = apiClient.onAuthRequired(() => {
@@ -69,16 +74,18 @@ function App() {
     });
 
     removeOperationComplete = apiClient.onOperationComplete((data) => {
-        if (typeof data === 'string') {
-            dispatch(addNotification({ message: data, type: "success" }));
-        } else if (data?.newName && data?.oldName) {
-            dispatch(addNotification({
-                message: `Renamed ${data.oldName} to ${data.newName}`,
-                oldName: data.oldName,
-                fileId: data.fileId,
-                type: "success"
-            }));
-        }
+      if (typeof data === 'string') {
+        dispatch(addNotification({ message: data, type: 'success' }));
+      } else if (data?.newName && data?.oldName) {
+        dispatch(
+          addNotification({
+            message: `Renamed ${data.oldName} to ${data.newName}`,
+            oldName: data.oldName,
+            fileId: data.fileId,
+            type: 'success',
+          })
+        );
+      }
     });
 
     return () => {
@@ -103,7 +110,7 @@ function App() {
             {/* Folders List - Fixed width */}
             {isFoldersOpen && (
               <div className="w-1/4 min-w-[250px] mr-2">
-                 <FolderList />
+                <FolderList />
               </div>
             )}
 
@@ -121,14 +128,14 @@ function App() {
 
             {/* Resizer */}
             {isExecuteSidebarOpen && (
-               <SidebarResizer sidebarWidth={sidebarWidth} setSidebarWidth={setSidebarWidth} />
+              <SidebarResizer sidebarWidth={sidebarWidth} setSidebarWidth={setSidebarWidth} />
             )}
 
             {/* Execute Sidebar - Dynamic width when open */}
             {isExecuteSidebarOpen && (
-               <div style={{ width: sidebarWidth, flexShrink: 0 }} className="h-full">
-                  <ExecuteSidebar />
-               </div>
+              <div style={{ width: sidebarWidth, flexShrink: 0 }} className="h-full">
+                <ExecuteSidebar />
+              </div>
             )}
           </div>
         </div>

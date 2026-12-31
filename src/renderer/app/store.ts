@@ -5,11 +5,13 @@ import { presentDriveError } from '@/features/notifications';
 import { resetPreviews } from '@/features/rename';
 import { toggleExecute, setExecuteSidebarOpen } from '@/features/layout';
 
+export type RootState = ReturnType<typeof rootReducer>;
+
 /**
  * Create the renderer store with cross-feature reactions registered as
  * listener middleware (keeps feature slices free of UI side effects).
  */
-export const createAppStore = (preloadedState) => {
+export const createAppStore = (preloadedState?: Partial<RootState>) => {
   const listenerMiddleware = createListenerMiddleware();
 
   // Drive data layer reports errors as plain actions; notifications feature
@@ -25,7 +27,8 @@ export const createAppStore = (preloadedState) => {
   listenerMiddleware.startListening({
     actionCreator: toggleExecute,
     effect: (_action, { dispatch, getState }) => {
-      if (!getState().layout.isExecuteSidebarOpen) {
+      const state = getState() as RootState;
+      if (!state.layout.isExecuteSidebarOpen) {
         dispatch(resetPreviews());
       }
     },
@@ -49,8 +52,16 @@ export const createAppStore = (preloadedState) => {
 };
 
 export const store = createAppStore();
+export type AppStore = ReturnType<typeof createAppStore>;
+export type AppDispatch = AppStore['dispatch'];
 
 // Expose store for e2e tests
 if (typeof window !== 'undefined') {
   window.__REDUX_STORE__ = store;
+}
+
+declare global {
+  interface Window {
+    __REDUX_STORE__?: AppStore;
+  }
 }

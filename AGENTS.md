@@ -14,7 +14,7 @@ Redux Toolkit, Vite 6, Tailwind CSS 4, Google Drive API, Vitest, Playwright.
 pnpm install
 pnpm dev             # build main once, then watch main + Vite server + Electron
 pnpm run build:main  # esbuild bundle main + preload -> dist-main/
-pnpm run typecheck   # tsc: src/main + src/shared + test/e2e configs
+pnpm run typecheck   # tsc: main/shared + renderer + test/e2e configs
 pnpm run build       # build main + Vite renderer -> dist-main/, dist-vite/
 pnpm run test:run    # Vitest single run (use this before finishing a task)
 pnpm test            # Vitest watch mode
@@ -29,7 +29,7 @@ CI runs on GitHub Actions (`.github/workflows/ci.yml`): Node 22, `pnpm run typec
 `dist-main/` and `dist-vite/` are generated build output (gitignored); never edit
 them by hand.
 
-## Repository map (TypeScript: main + shared typed, renderer still JS/JSX)
+## Repository map (TypeScript everywhere; tests still JS/JSX)
 
 ```text
 src/
@@ -63,34 +63,37 @@ src/
       validation.ts              # IPC payload validators (IpcValidationError, INVALID_PAYLOAD)
       driveTypes.ts              # minimal Drive client/limiter structural types
       __tests__/validation.test.js
-  renderer/                      # React app (still JS/JSX, ESM, Vite)
+  renderer/                      # React app (TypeScript/TSX, ESM, Vite)
     app/                         # composition root only
-      main.jsx  App.jsx  store.js  rootReducer.js  index.css
+      main.tsx  App.tsx  store.ts  rootReducer.ts  hooks.ts  index.css
     features/
-      auth/                      # AuthView, authSlice
-      drive/                     # driveSlice, FolderList, FileList (folders/files/selection/pagination)
-      rename/                    # ExecuteSidebar, useOperationManager, SidebarResizer, operationSlice (preview state)
-      notifications/             # NotificationDropdown, notificationsSlice, errorReporting (presentDriveError)
-      layout/                    # Navigation, layoutSlice (folders/execute sidebar visibility)
-      window/                    # TitleBar (window controls)
-      ... each has index.js as public API + colocated __tests__/
+      auth/                      # AuthView.tsx, authSlice.ts
+      drive/                     # driveSlice.ts, FolderList.tsx, FileList.tsx (folders/files/selection/pagination)
+      rename/                    # ExecuteSidebar.tsx, useOperationManager.ts, SidebarResizer.tsx, operationSlice.ts
+      notifications/             # NotificationDropdown.tsx, notificationsSlice.ts, errorReporting.tsx
+      layout/                    # Navigation.tsx, layoutSlice.ts (folders/execute sidebar visibility)
+      window/                    # TitleBar.tsx (window controls)
+      ... each has index.ts as public API + colocated __tests__/ (tests may stay .js/.jsx)
     __tests__/                   # setup.js + test-utils.jsx
+    vite-env.d.ts                # Vite + svgr asset type refs
   shared/                        # typed shared layer (TS consumed by Vite + esbuild)
     domain/renameOperations.ts   # SINGLE SOURCE for filename transforms (+ test)
     contracts/ipc.ts             # IPC channel names + payload types
     lib/apiClient.ts             # renderer adapter over window.electronAPI
-    lib/toast.js
-    ui/                          # Spinner, Pagination, ErrorToastContent
+    lib/toast.ts
+    ui/                          # Spinner.tsx, Pagination.tsx, ErrorToastContent.tsx
+    types/toastify-js.d.ts       # ambient types for untyped toastify-js
 scripts/build-main.mjs           # esbuild bundle main + preload -> dist-main/
-tsconfig.node.json               # strict TS config for src/main + src/shared
+tsconfig.node.json               # strict TS config for src/main + src/shared (node)
+tsconfig.web.json                # strict TS config for renderer + shared UI/lib (DOM/JSX)
 test/e2e/                        # Playwright Electron e2e specs
   app.spec.ts                    # smoke tests + mocked full rename flow
   ipcStubs.ts                    # installIpcStubs: replace main IPC handlers for deterministic flows
 playwright.config.ts             # Playwright config (testDir: test/e2e)
 ```
 
-Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e + TS main/shared + cleanup done):
-- Optional next: migrate renderer features to TS/TSX (incremental, feature by feature).
+Refactor roadmap complete (Phase 0–3 + Electron hardening + expanded e2e + full TS strict + cleanup):
+- Optional next: migrate JS/JSX tests to TS, expand e2e flows, or add boundary lint.
 - Import-boundary lint + per-feature docs were intentionally skipped.
 
 ## Architecture rules (do not break)
@@ -107,7 +110,9 @@ Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e + TS main/shar
 
 3. **Renderer code is feature-first.**
    - Every renderer capability lives in `src/renderer/features/<feature>/`
-     (components + Redux slice + tests) and exposes a public API via `index.js`.
+     (TS/TSX components + typed Redux slice + tests) and exposes a public API
+     via `index.ts`. Components use `useAppDispatch` / `useAppSelector` from
+     `@/app/hooks` and typed selectors; keep slices typed and free of UI imports.
    - Cross-feature code may import only `@/features/<name>` (never deep-import
      another feature's internals). Keep the feature graph acyclic:
      `auth` <- `drive`; `drive` <- `notifications`, `rename`, `layout`;
@@ -152,17 +157,18 @@ Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e + TS main/shar
      runtime `require`/Node builtins to preload without bundling). Never access
      Node/Electron globals from renderer code (use `apiClient`).
 
-6. **TypeScript + build model (incremental migration).**
-   - `src/main/**/*.ts` and `src/shared/**/*.ts` are strict TypeScript
-     (`tsconfig.node.json`, `pnpm run typecheck`). Renderer features are still
-     JS/JSX and should be migrated gradually.
+6. **TypeScript + build model.**
+   - All app source is strict TypeScript: main/shared node code via
+     `tsconfig.node.json`, renderer + shared DOM/UI code via `tsconfig.web.json`,
+     e2e/Playwright configs via `tsconfig.json`. `pnpm run typecheck` runs all
+     three. Tests (Vitest/Playwright specs) may remain `.js/.jsx/.ts` as-is.
    - Main and preload are bundled from TS ESM sources to CommonJS by
      `scripts/build-main.mjs` (esbuild) into `dist-main/`; npm packages stay
      external (resolved from node_modules), local `src/shared` TS is bundled.
    - Shared TS modules are consumed by Vite (renderer, alias `@shared`) and
      bundled by esbuild (main/preload). Keep `shared/domain` free of
      Electron/Node/React imports.
-   - Use `.ts` sources, type-only imports for Electron/Google SDK types when
+   - Use `.ts/.tsx` sources, type-only imports for Electron/Google SDK types when
      only types are needed, and never commit/rely on `dist-main/` or `dist-vite/`.
 
 7. **Packaging constraint:** `package.json` `main` is `dist-main/main.cjs` and
@@ -177,8 +183,8 @@ Refactor roadmap (Phase 0–3 + Electron hardening + expanded e2e + TS main/shar
      (`// @vitest-environment node` for main-process code).
    - Feature/component tests: colocated
      `src/renderer/features/<feature>/__tests__/*.test.(js|jsx)` using
-     `src/renderer/__tests__/test-utils.jsx`. Use `createAppStore` from
-     `@/app/store` when testing listener middleware reactions.
+     `src/renderer/__tests__/test-utils.jsx` (tests may stay JS/JSX). Use
+     `createAppStore` from `@/app/store` when testing listener middleware reactions.
    - E2E tests: `test/e2e/*.spec.ts` using Playwright's `_electron`
      (`pnpm run build && pnpm run test:e2e`). For deterministic UI flows without
      Google OAuth/network, use `installIpcStubs` from `test/e2e/ipcStubs.ts`

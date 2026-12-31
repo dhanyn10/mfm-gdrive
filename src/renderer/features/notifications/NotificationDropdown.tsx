@@ -1,15 +1,15 @@
-import { useState, useEffect } from 'react';
-import { useSelector, useDispatch } from 'react-redux';
+import { useState, useEffect, type MouseEvent } from 'react';
 import { markAllNotificationsRead, removeNotification, setHoveredFileId, setNotificationDropdownOpen, selectNotifications } from './notificationsSlice';
 import { triggerRefresh } from '@/features/drive';
 import { apiClient } from '@shared/lib/apiClient';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import BellIcon from '@assets/bell.svg?react';
 
-function NotificationDropdown({ count }) {
+function NotificationDropdown({ count }: { count: number }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [swipingOutId, setSwipingOutId] = useState(null);
-  const notifications = useSelector(selectNotifications);
-  const dispatch = useDispatch();
+  const [swipingOutId, setSwipingOutId] = useState<number | null>(null);
+  const notifications = useAppSelector(selectNotifications);
+  const dispatch = useAppDispatch();
 
   useEffect(() => {
     dispatch(setNotificationDropdownOpen(isOpen));
@@ -18,20 +18,25 @@ function NotificationDropdown({ count }) {
   const toggleDropdown = () => {
     setIsOpen(!isOpen);
     if (!isOpen && count > 0) {
-        dispatch(markAllNotificationsRead());
+      dispatch(markAllNotificationsRead());
     }
   };
 
-  const handleUndo = async (e, notifId, fileId, oldName) => {
+  const handleUndo = async (
+    e: MouseEvent<HTMLButtonElement>,
+    notifId: number,
+    fileId: string,
+    oldName: string
+  ) => {
     e.stopPropagation();
     const success = await apiClient.undoRename(fileId, oldName);
     if (success) {
-        dispatch(triggerRefresh());
-        setSwipingOutId(notifId);
-        setTimeout(() => {
-            dispatch(removeNotification(notifId));
-            setSwipingOutId(null);
-        }, 300);
+      dispatch(triggerRefresh());
+      setSwipingOutId(notifId);
+      setTimeout(() => {
+        dispatch(removeNotification(notifId));
+        setSwipingOutId(null);
+      }, 300);
     }
   };
 
@@ -64,14 +69,14 @@ function NotificationDropdown({ count }) {
                   <div
                     key={notif.id}
                     onMouseEnter={() => {
-                        if (notif.fileId) {
-                            dispatch(setHoveredFileId(notif.fileId));
-                        }
+                      if (notif.fileId) {
+                        dispatch(setHoveredFileId(notif.fileId));
+                      }
                     }}
                     onMouseLeave={() => {
-                        if (notif.fileId) {
-                            dispatch(setHoveredFileId(null));
-                        }
+                      if (notif.fileId) {
+                        dispatch(setHoveredFileId(null));
+                      }
                     }}
                     className={`p-3 text-sm border-b border-gray-100 dark:border-gray-600 ${notif.read ? 'bg-gray-50 dark:bg-gray-800' : 'bg-white dark:bg-gray-700'} transition-all duration-300 transform ${swipingOutId === notif.id ? '-translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
                   >
@@ -82,7 +87,7 @@ function NotificationDropdown({ count }) {
                         <button
                           type="button"
                           className="ml-3 px-3 py-1 text-xs font-medium text-white bg-blue-800 hover:bg-blue-900 rounded-full dark:bg-blue-700 dark:hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          onClick={(e) => handleUndo(e, notif.id, notif.fileId, notif.oldName)}
+                          onClick={(e) => handleUndo(e, notif.id, notif.fileId as string, notif.oldName as string)}
                         >
                           Undo
                         </button>

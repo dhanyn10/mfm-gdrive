@@ -41,3 +41,4 @@ export {
   selectItemsPerPage,
   selectRefreshTrigger,
 } from './driveSlice';
+export type { DriveErrorPayload, DriveState, FetchFoldersArgs, FetchFilesArgs } from './driveSlice';

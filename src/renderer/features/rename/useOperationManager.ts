@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useDispatch } from 'react-redux';
+import { useAppDispatch } from '@/app/hooks';
+import type { RenameOperationType, RenameParams } from '@shared/contracts/ipc';
 import { setSlicePreview, setOperationPreview } from './operationSlice';
 
 export const useOperationManager = () => {
-  const dispatch = useDispatch();
-  const [operation, setOperation] = useState(''); // 'replace', 'slice', 'pad'
+  const dispatch = useAppDispatch();
+  const [operation, setOperation] = useState<RenameOperationType | ''>('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // Form states
@@ -16,7 +17,7 @@ export const useOperationManager = () => {
 
   const toggleDropdown = () => setIsDropdownOpen(!isDropdownOpen);
 
-  const selectOperation = (op) => {
+  const selectOperation = (op: RenameOperationType) => {
     setOperation(op);
     setIsDropdownOpen(false);
     if (op !== 'slice') dispatch(setSlicePreview({ active: false }));
@@ -24,7 +25,7 @@ export const useOperationManager = () => {
 
   // Single place that maps form state to the params shape understood by the
   // shared rename domain (used for both preview and execution).
-  const buildOperationParams = () => {
+  const buildOperationParams = (): RenameParams => {
     if (operation === 'replace') {
       return { search: replaceTarget, replace: replaceWith };
     }
@@ -54,7 +55,7 @@ export const useOperationManager = () => {
     }
   }, [operation, sliceStart, sliceEnd, dispatch]);
 
-  const getExecutionParams = () => {
+  const getExecutionParams = (): RenameParams | null => {
     if (operation === 'replace' && !replaceTarget) return null;
     if (operation === 'pad' && !padCount) return null;
     if (!operation) return null;
@@ -67,12 +68,12 @@ export const useOperationManager = () => {
     toggleDropdown,
     selectOperation,
     params: {
-        replaceTarget, setReplaceTarget,
-        replaceWith, setReplaceWith,
-        sliceStart, setSliceStart,
-        sliceEnd, setSliceEnd,
-        padCount, setPadCount
+      replaceTarget, setReplaceTarget,
+      replaceWith, setReplaceWith,
+      sliceStart, setSliceStart,
+      sliceEnd, setSliceEnd,
+      padCount, setPadCount,
     },
-    getExecutionParams
+    getExecutionParams,
   };
 };

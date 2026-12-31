@@ -16,5 +16,11 @@
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/main/**/*.ts", "src/shared/**/*.ts"]
+  "include": [
+    "src/main/**/*.ts",
+    "src/shared/domain/**/*.ts",
+    "src/shared/contracts/**/*.ts",
+    "src/shared/lib/apiClient.ts",
+    "src/shared/types/**/*.d.ts"
+  ]
 }

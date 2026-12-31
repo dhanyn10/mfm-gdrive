@@ -1,29 +1,34 @@
-import React from 'react';
+interface PaginationProps {
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+}
+
+interface PageItem {
+  value: number | string;
+  id: string;
+}
 
 /**
  * Pagination component for navigating through file pages.
- * @param {Object} props
- * @param {number} props.currentPage
- * @param {number} props.totalPages
- * @param {function} props.onPageChange
  */
-function Pagination({ currentPage, totalPages, onPageChange }) {
+function Pagination({ currentPage, totalPages, onPageChange }: PaginationProps) {
   /**
    * Generates the array of page numbers and ellipses based on the current state.
    */
-  const getPageNumbers = () => {
+  const getPageNumbers = (): PageItem[] => {
     if (totalPages <= 7) {
       return Array.from({ length: totalPages }, (_, i) => ({ value: i + 1, id: `page-${i + 1}` }));
     }
-    
+
     if (currentPage <= 4) {
       return [
         ...Array.from({ length: 5 }, (_, i) => ({ value: i + 1, id: `page-${i + 1}` })),
         { value: '...', id: 'ellipsis-end' },
-        { value: totalPages, id: `page-${totalPages}` }
+        { value: totalPages, id: `page-${totalPages}` },
       ];
     }
-    
+
     if (currentPage >= totalPages - 3) {
       return [
         { value: 1, id: 'page-1' },
@@ -31,10 +36,10 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
         ...Array.from({ length: 5 }, (_, i) => {
           const val = totalPages - 4 + i;
           return { value: val, id: `page-${val}` };
-        })
+        }),
       ];
     }
-    
+
     return [
       { value: 1, id: 'page-1' },
       { value: '...', id: 'ellipsis-start' },
@@ -42,7 +47,7 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
       { value: currentPage, id: `page-${currentPage}` },
       { value: currentPage + 1, id: `page-${currentPage + 1}` },
       { value: '...', id: 'ellipsis-end' },
-      { value: totalPages, id: `page-${totalPages}` }
+      { value: totalPages, id: `page-${totalPages}` },
     ];
   };
 
@@ -72,7 +77,7 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
         {getPageNumbers().map((item) => {
           const isCurrent = item.value === currentPage;
           const isEllipsis = item.value === '...';
-          
+
           let btnClass = "px-3 py-2 text-sm font-medium rounded-lg ";
           if (isCurrent) {
             btnClass += "bg-blue-600 text-white dark:bg-blue-500";
@@ -112,4 +117,3 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
 }
 
 export default Pagination;
-

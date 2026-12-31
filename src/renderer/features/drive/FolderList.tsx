@@ -1,36 +1,43 @@
 import { useEffect, useState, useRef } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import type { ChangeEvent, ReactElement } from 'react';
 import { selectFolder, setCurrentParentId, pushParentHistory, popParentHistory, fetchFolders, setSearchResults } from './driveSlice';
 import { selectIsAuthorized } from '@/features/auth';
 import { Spinner } from '@shared/ui/Spinner';
+import type { DriveItem } from '@shared/contracts/ipc';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import LevelUpIcon from '@assets/level-up-alt.svg?react';
 import FolderIcon from '@assets/folder.svg?react';
 
-function FolderList() {
-  const dispatch = useDispatch();
-  const folders = useSelector(state => state.drive.folders);
-  const isLoading = useSelector(state => state.drive.isLoadingFolders);
-  const selectedFolderId = useSelector(state => state.drive.selectedFolderId);
-  const isAuthorized = useSelector(selectIsAuthorized);
-  // Removed folderCache as per user request to stick to current directory
+interface HighlightPart {
+  text: string;
+  isMatch: boolean;
+  offset: number;
+}
 
-  const currentParentId = useSelector(state => state.drive.currentParentId);
-  const parentHistory = useSelector(state => state.drive.parentHistory);
-  const nextFoldersPageToken = useSelector(state => state.drive.nextFoldersPageToken);
-  const refreshTrigger = useSelector(state => state.drive.refreshTrigger);
+function FolderList() {
+  const dispatch = useAppDispatch();
+  const folders = useAppSelector((state) => state.drive.folders);
+  const isLoading = useAppSelector((state) => state.drive.isLoadingFolders);
+  const selectedFolderId = useAppSelector((state) => state.drive.selectedFolderId);
+  const isAuthorized = useAppSelector(selectIsAuthorized);
+
+  const currentParentId = useAppSelector((state) => state.drive.currentParentId);
+  const parentHistory = useAppSelector((state) => state.drive.parentHistory);
+  const nextFoldersPageToken = useAppSelector((state) => state.drive.nextFoldersPageToken);
+  const refreshTrigger = useAppSelector((state) => state.drive.refreshTrigger);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const searchResults = useSelector(state => state.drive.searchResults);
-  const isSearching = useSelector(state => state.drive.isSearchingFolders);
-  const dropdownRef = useRef(null);
+  const searchResults = useAppSelector((state) => state.drive.searchResults);
+  const isSearching = useAppSelector((state) => state.drive.isSearchingFolders);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [scrollRequestTimestamp, setScrollRequestTimestamp] = useState(0);
 
   useEffect(() => {
     if (searchQuery.trim()) {
       // Direct filtering of current directory folders
-      const filtered = folders.filter(f => 
+      const filtered = folders.filter((f) =>
         f.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
       dispatch(setSearchResults({ folders: filtered }));
@@ -53,12 +60,13 @@ function FolderList() {
       }, 50);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [selectedFolderId, scrollRequestTimestamp]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+    const handleClickOutside = (event: Event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowSearchDropdown(false);
       }
     };
@@ -77,14 +85,14 @@ function FolderList() {
     return aLower.localeCompare(bLower);
   });
 
-  const renderHighlightedName = (name, query) => {
+  const renderHighlightedName = (name: string, query: string) => {
     if (!query) return <span>{name}</span>;
     // Highlight logic using regex to find matches and offsets
-    const parts = [];
+    const parts: HighlightPart[] = [];
     let lastIndex = 0;
     const escapedQuery = query.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
     const regex = new RegExp(`(${escapedQuery})`, 'gi');
-    let match;
+    let match: RegExpExecArray | null;
 
     while ((match = regex.exec(name)) !== null) {
       if (match.index > lastIndex) {
@@ -100,8 +108,8 @@ function FolderList() {
     return (
       <span className="truncate" title={name}>
         {parts.map((p) => (
-          <span 
-            key={`${p.offset}-${p.isMatch}`} 
+          <span
+            key={`${p.offset}-${p.isMatch}`}
             className={p.isMatch ? "text-blue-600 dark:text-blue-400 font-bold underline decoration-blue-200 dark:decoration-blue-800" : ""}
           >
             {p.text}
@@ -117,24 +125,24 @@ function FolderList() {
     }
   }, [isAuthorized, currentParentId, refreshTrigger, dispatch]);
 
-  const handleFolderClick = (folder) => {
+  const handleFolderClick = (folder: DriveItem) => {
     dispatch(selectFolder(folder));
   };
 
-  const handleDoubleClick = (folder) => {
-      // Navigate into the folder
-      dispatch(pushParentHistory(currentParentId));
-      dispatch(setCurrentParentId(folder.id));
-      dispatch(selectFolder({id: null})); // Clear selection when navigating
+  const handleDoubleClick = (folder: DriveItem) => {
+    // Navigate into the folder
+    dispatch(pushParentHistory(currentParentId));
+    dispatch(setCurrentParentId(folder.id));
+    dispatch(selectFolder({ id: null })); // Clear selection when navigating
   };
 
   const handleUpDirectory = () => {
-      dispatch(popParentHistory());
-      dispatch(selectFolder({id: null}));
+    dispatch(popParentHistory());
+    dispatch(selectFolder({ id: null }));
   };
 
   // 1. Search Result Dropdown content
-  let renderSearchContent = null;
+  let renderSearchContent: ReactElement | null = null;
   if (isSearching) {
     renderSearchContent = (
       <div className="p-4 flex justify-center">
@@ -146,9 +154,9 @@ function FolderList() {
   } else {
     renderSearchContent = (
       <ul>
-        {sortedSearchResults.map(folder => (
+        {sortedSearchResults.map((folder) => (
           <li key={folder.id} className="border-b border-gray-50 dark:border-gray-700 last:border-0">
-            <button 
+            <button
               type="button"
               onClick={() => {
                 dispatch(selectFolder(folder));
@@ -169,7 +177,7 @@ function FolderList() {
   }
 
   // 2. Main Folder List content
-  let renderFolderListContent;
+  let renderFolderListContent: ReactElement | ReactElement[];
   if (isLoading && folders.length === 0) {
     renderFolderListContent = (
       <li className="p-4 flex justify-center items-center">
@@ -199,15 +207,15 @@ function FolderList() {
           </li>
         ))}
         {nextFoldersPageToken && (
-           <li>
-             <button
-               type="button"
-               onClick={() => dispatch(fetchFolders({ parentId: currentParentId, pageToken: nextFoldersPageToken, append: true }))}
-               className="w-full px-4 py-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 text-center text-blue-500 text-sm outline-none focus:bg-gray-100 dark:focus:bg-gray-700"
-             >
-               {isLoading ? 'Loading more...' : 'Load more folders'}
-             </button>
-           </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => dispatch(fetchFolders({ parentId: currentParentId, pageToken: nextFoldersPageToken, append: true }))}
+              className="w-full px-4 py-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 text-center text-blue-500 text-sm outline-none focus:bg-gray-100 dark:focus:bg-gray-700"
+            >
+              {isLoading ? 'Loading more...' : 'Load more folders'}
+            </button>
+          </li>
         )}
       </>
     );
@@ -221,8 +229,8 @@ function FolderList() {
           <button
             onClick={() => setIsSearchOpen(!isSearchOpen)}
             className={`p-1 rounded-md transition-colors focus:outline-none ${
-              isSearchOpen 
-                ? 'text-blue-600 bg-blue-50 dark:text-blue-400 dark:bg-gray-600' 
+              isSearchOpen
+                ? 'text-blue-600 bg-blue-50 dark:text-blue-400 dark:bg-gray-600'
                 : 'text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-gray-600'
             }`}
             title="Search folders"
@@ -232,13 +240,13 @@ function FolderList() {
             </svg>
           </button>
           {parentHistory.length > 0 && (
-              <button
-                onClick={handleUpDirectory}
-                className="px-2 py-1 text-sm font-medium text-gray-900 bg-gray-200 rounded-lg hover:bg-gray-300 focus:outline-none dark:bg-gray-600 dark:hover:bg-gray-500 dark:text-white flex items-center justify-center min-w-[32px] min-h-[28px]"
-                title="Go Up"
-              >
-                <LevelUpIcon className="w-4 h-4" />
-              </button>
+            <button
+              onClick={handleUpDirectory}
+              className="px-2 py-1 text-sm font-medium text-gray-900 bg-gray-200 rounded-lg hover:bg-gray-300 focus:outline-none dark:bg-gray-600 dark:hover:bg-gray-500 dark:text-white flex items-center justify-center min-w-[32px] min-h-[28px]"
+              title="Go Up"
+            >
+              <LevelUpIcon className="w-4 h-4" />
+            </button>
           )}
         </div>
       </div>
@@ -250,11 +258,11 @@ function FolderList() {
             autoFocus
             className="w-full px-3 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
             onFocus={() => searchQuery.trim() && setShowSearchDropdown(true)}
           />
           {showSearchDropdown && (
-            <div 
+            <div
               ref={dropdownRef}
               className="absolute left-0 right-0 top-full mt-1 z-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-y-auto"
             >

@@ -9,3 +9,4 @@ export {
   selectSlicePreview,
   selectOperationPreview,
 } from './operationSlice';
+export type { OperationPreview, OperationState, SlicePreview } from './operationSlice';
