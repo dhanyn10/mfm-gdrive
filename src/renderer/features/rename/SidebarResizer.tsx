@@ -7,8 +7,8 @@ import type {
 } from 'react';
 
 interface SidebarResizerProps {
-  sidebarWidth: number;
-  setSidebarWidth: Dispatch<SetStateAction<number>>;
+  readonly sidebarWidth: number;
+  readonly setSidebarWidth: Dispatch<SetStateAction<number>>;
 }
 
 const MIN_WIDTH_RATIO = 0.3;
@@ -22,11 +22,11 @@ const clampWidth = (width: number): number => {
   return Math.min(maxWidth, Math.max(minWidth, width));
 };
 
-const SidebarResizer = ({ sidebarWidth, setSidebarWidth }: SidebarResizerProps) => {
+const SidebarResizer = ({ sidebarWidth, setSidebarWidth }: Readonly<SidebarResizerProps>) => {
   const [isResizing, setIsResizing] = useState(false);
   const resizeRef = useRef({ startX: 0, startWidth: 0 });
 
-  const startResizing = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+  const startResizing = useCallback((e: ReactMouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     setIsResizing(true);
     resizeRef.current = { startX: e.clientX, startWidth: sidebarWidth };
@@ -44,7 +44,7 @@ const SidebarResizer = ({ sidebarWidth, setSidebarWidth }: SidebarResizerProps) 
     }
   }, [isResizing, setSidebarWidth]);
 
-  const handleKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = useCallback((e: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       setSidebarWidth((width) => clampWidth(width + KEYBOARD_RESIZE_STEP));
@@ -68,23 +68,16 @@ const SidebarResizer = ({ sidebarWidth, setSidebarWidth }: SidebarResizerProps) 
     };
   }, [isResizing, resize, stopResizing]);
 
-  const widthPercent = Math.round((sidebarWidth / globalThis.innerWidth) * 100);
-
   return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
+    <button
+      type="button"
       aria-label="Resize execute sidebar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={widthPercent}
-      tabIndex={0}
-      className="w-2 cursor-col-resize group transition-colors mx-2 flex justify-center focus:outline-none focus-visible:bg-blue-500 rounded"
+      className="w-2 p-0 border-0 bg-transparent cursor-col-resize group transition-colors mx-2 flex justify-center focus:outline-none focus-visible:bg-blue-500 rounded"
       onMouseDown={startResizing}
       onKeyDown={handleKeyDown}
     >
-      <div className="w-px h-full bg-gray-300 group-hover:bg-blue-500 pointer-events-none"></div>
-    </div>
+      <span className="w-px h-full bg-gray-300 group-hover:bg-blue-500 pointer-events-none"></span>
+    </button>
   );
 };
 

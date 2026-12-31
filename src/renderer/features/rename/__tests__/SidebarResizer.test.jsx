@@ -3,24 +3,23 @@ import { describe, expect, it, vi } from 'vitest';
 import SidebarResizer from '../SidebarResizer';
 
 describe('SidebarResizer', () => {
-  it('exposes an accessible separator with keyboard resize support', () => {
+  it('exposes an accessible resize handle with keyboard resize support', () => {
     const setSidebarWidth = vi.fn();
     render(<SidebarResizer sidebarWidth={400} setSidebarWidth={setSidebarWidth} />);
 
-    const separator = screen.getByRole('separator', { name: 'Resize execute sidebar' });
-    expect(separator).toHaveAttribute('aria-valuenow');
+    const handle = screen.getByRole('button', { name: 'Resize execute sidebar' });
 
-    fireEvent.keyDown(separator, { key: 'ArrowLeft' });
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' });
     const increase = setSidebarWidth.mock.calls[0][0];
     expect(increase).toBeTypeOf('function');
     expect(increase(400)).toBe(416);
 
-    fireEvent.keyDown(separator, { key: 'ArrowRight' });
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
     const decrease = setSidebarWidth.mock.calls[1][0];
     expect(decrease(400)).toBe(384);
 
     setSidebarWidth.mockClear();
-    fireEvent.keyDown(separator, { key: 'Tab' });
+    fireEvent.keyDown(handle, { key: 'Tab' });
     expect(setSidebarWidth).not.toHaveBeenCalled();
   });
 
@@ -28,8 +27,8 @@ describe('SidebarResizer', () => {
     const setSidebarWidth = vi.fn();
     render(<SidebarResizer sidebarWidth={400} setSidebarWidth={setSidebarWidth} />);
 
-    const separator = screen.getByRole('separator');
-    fireEvent.mouseDown(separator, { clientX: 200 });
+    const handle = screen.getByRole('button', { name: 'Resize execute sidebar' });
+    fireEvent.mouseDown(handle, { clientX: 200 });
     fireEvent.mouseMove(globalThis, { clientX: 180 });
     expect(setSidebarWidth).toHaveBeenCalledWith(420);
 

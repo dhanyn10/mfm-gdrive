@@ -12,7 +12,7 @@ const getNotificationDotClass = (type?: NotificationType): string => {
   return 'bg-blue-500';
 };
 
-function NotificationDropdown({ count }: { count: number }) {
+function NotificationDropdown({ count }: Readonly<{ count: number }>) {
   const [isOpen, setIsOpen] = useState(false);
   const [swipingOutId, setSwipingOutId] = useState<number | null>(null);
   const notifications = useAppSelector(selectNotifications);

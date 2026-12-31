@@ -20,12 +20,12 @@ const DEFAULT_SLICE_PREVIEW: SlicePreview = { active: false, start: 0, end: 0 };
 const DEFAULT_OPERATION_PREVIEW: OperationPreview = { active: false, type: '', params: {} };
 
 interface FileListProps {
-  slicePreview?: SlicePreview;
-  operationPreview?: OperationPreview;
-  isNotificationDropdownOpen?: boolean;
-  hoveredFileId?: string | null;
-  isExecuteSidebarOpen?: boolean;
-  onOpenExecute?: () => void;
+  readonly slicePreview?: SlicePreview;
+  readonly operationPreview?: OperationPreview;
+  readonly isNotificationDropdownOpen?: boolean;
+  readonly hoveredFileId?: string | null;
+  readonly isExecuteSidebarOpen?: boolean;
+  readonly onOpenExecute?: () => void;
 }
 
 /**
@@ -42,7 +42,7 @@ function FileList({
   hoveredFileId = null,
   isExecuteSidebarOpen = false,
   onOpenExecute = () => {},
-}: FileListProps) {
+}: Readonly<FileListProps>) {
   const dispatch = useAppDispatch();
   const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null);
   const selectedFolderId = useAppSelector((state) => state.drive.selectedFolderId);
