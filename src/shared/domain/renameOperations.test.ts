@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { RenameParams } from '../contracts/ipc';
 import {
   getRenamedFileName,
   padText,
@@ -74,8 +75,10 @@ describe('renameOperations (characterization of existing behavior)', () => {
 
     it('returns the original name for unknown operations or missing params', () => {
       expect(getRenamedFileName('a.txt', 'unknown', {})).toBe('a.txt');
-      expect(getRenamedFileName('a.txt', undefined, undefined)).toBe('a.txt');
-      expect(getRenamedFileName('a.txt', 'pad', null)).toBe('a.txt');
+      expect(
+        getRenamedFileName('a.txt', undefined as unknown as string, undefined)
+      ).toBe('a.txt');
+      expect(getRenamedFileName('a.txt', 'pad', null as unknown as RenameParams)).toBe('a.txt');
     });
   });
 });

@@ -1,9 +1,18 @@
+import type { ComponentProps } from 'react';
 import { fireEvent, render, screen, waitFor } from '../../../__tests__/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FilesResponse } from '@shared/contracts/ipc';
+import type { DriveState } from '../driveSlice';
 import FileList from '../FileList';
 import { FILE_ONE, FILE_TWO, createDriveState } from '../../../__tests__/state-fixtures';
 
-const renderWithDrive = (driveOverrides = {}, props = {}) =>
+const electronAPI = vi.mocked(globalThis.electronAPI!);
+type FileListProps = ComponentProps<typeof FileList>;
+
+const renderWithDrive = (
+  driveOverrides: Partial<DriveState> = {},
+  props: Partial<FileListProps> = {}
+) =>
   render(<FileList {...props} />, {
     preloadedState: {
       drive: createDriveState({
@@ -17,7 +26,7 @@ const renderWithDrive = (driveOverrides = {}, props = {}) =>
 describe('FileList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.electronAPI.getFiles.mockResolvedValue({
+    electronAPI.getFiles.mockResolvedValue({
       files: [FILE_ONE, FILE_TWO],
       nextPageToken: null,
     });
@@ -29,7 +38,7 @@ describe('FileList', () => {
     });
 
     expect(screen.getByText('Select a folder to view files')).toBeVisible();
-    expect(globalThis.electronAPI.getFiles).not.toHaveBeenCalled();
+    expect(electronAPI.getFiles).not.toHaveBeenCalled();
   });
 
   it('fetches files for the selected folder and handles selection actions', async () => {
@@ -84,16 +93,16 @@ describe('FileList', () => {
   });
 
   it('loads more files and reports empty results', async () => {
-    globalThis.electronAPI.getFiles.mockResolvedValue({ files: [], nextPageToken: null });
+    electronAPI.getFiles.mockResolvedValue({ files: [], nextPageToken: null });
     renderWithDrive(
       { files: [], nextFilesPageToken: 'next-page' },
       {}
     );
 
     expect(await screen.findByText('No files found in this folder')).toBeVisible();
-    expect(globalThis.electronAPI.getFiles).toHaveBeenCalledWith('folder-1', null, null);
+    expect(electronAPI.getFiles).toHaveBeenCalledWith('folder-1', null, null);
 
-    globalThis.electronAPI.getFiles.mockResolvedValue({
+    electronAPI.getFiles.mockResolvedValue({
       files: [FILE_ONE],
       nextPageToken: 'next-page',
     });
@@ -101,21 +110,21 @@ describe('FileList', () => {
     const loadMore = await screen.findByRole('button', { name: 'Load more files' });
     fireEvent.click(loadMore);
     await waitFor(() =>
-      expect(globalThis.electronAPI.getFiles).toHaveBeenCalledWith('folder-1', 'next-page', null)
+      expect(electronAPI.getFiles).toHaveBeenCalledWith('folder-1', 'next-page', null)
     );
   });
 
   it('renders a loading spinner while files are loading', async () => {
-    let resolveFiles;
-    globalThis.electronAPI.getFiles.mockReturnValue(
-      new Promise((resolve) => {
+    let resolveFiles: ((value: FilesResponse) => void) | undefined;
+    electronAPI.getFiles.mockReturnValue(
+      new Promise<FilesResponse>((resolve) => {
         resolveFiles = resolve;
       })
     );
     const { container } = renderWithDrive({ files: [] });
 
     await waitFor(() => expect(container.querySelector('.animate-spin')).not.toBeNull());
-    resolveFiles({ files: [], nextPageToken: null });
+    resolveFiles!({ files: [], nextPageToken: null });
     await screen.findByText('No files found in this folder');
   });
 });

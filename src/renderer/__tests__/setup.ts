@@ -1,5 +1,6 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { vi } from 'vitest';
+import type { ElectronAPI } from '@shared/lib/apiClient';
 
 // Mock Electron API exposed by src/main/preload.ts.
 // Keep this list in sync with preload.ts whenever the IPC bridge changes.
@@ -20,7 +21,7 @@ globalThis.electronAPI = {
   onAuthSuccess: vi.fn(createUnsubscribe),
   onAuthRequired: vi.fn(createUnsubscribe),
   onOperationComplete: vi.fn(createUnsubscribe),
-};
+} satisfies ElectronAPI;
 
 // Mock ScrollIntoView as it's not implemented in JSDOM
 if (typeof Element !== 'undefined') {

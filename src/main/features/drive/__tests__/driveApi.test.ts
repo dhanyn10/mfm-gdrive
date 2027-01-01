@@ -1,8 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { createDriveApi } from '../driveApi';
+import type { DriveApi } from '../driveApi';
+import type { LimiterLike } from '../../../lib/driveTypes';
 
-function createDriveClient() {
+interface TestDriveClient {
+  files: {
+    list: Mock;
+    update: Mock;
+  };
+}
+
+function createDriveClient(): TestDriveClient {
   return {
     files: {
       list: vi.fn(),
@@ -11,9 +21,14 @@ function createDriveClient() {
   };
 }
 
-function createService({ client = createDriveClient(), authorized = true } = {}) {
+function createService({
+  client = createDriveClient(),
+  authorized = true,
+}: { client?: TestDriveClient; authorized?: boolean } = {}) {
   const authorize = vi.fn().mockResolvedValue(authorized ? client : null);
-  const limiter = { schedule: vi.fn((fn) => fn()) };
+  const limiter = {
+    schedule: vi.fn((fn: () => Promise<unknown>) => fn()),
+  } as unknown as LimiterLike;
   const api = createDriveApi({ authorize, limiter });
   return { api, authorize, limiter, client };
 }
@@ -116,11 +131,15 @@ describe('createDriveApi', () => {
     expect(result).toEqual({ id: 'file-1', name: 'new.txt' });
   });
 
-  it.each([
+  const networkErrorCases: Array<
+    [string, () => ReturnType<typeof createService>, (api: DriveApi) => Promise<unknown>, string]
+  > = [
     ['getFolders', () => createService(), (api) => api.getFolders(), 'Connection failed while fetching folders.'],
     ['getFiles', () => createService(), (api) => api.getFiles(), 'Connection failed while fetching files.'],
     ['renameFile', () => createService(), (api) => api.renameFile('id', 'new'), 'Connection failed while renaming file.'],
-  ])('maps network errors in %s to NETWORK_ERROR', async (_name, makeService, call, context) => {
+  ];
+
+  it.each(networkErrorCases)('maps network errors in %s to NETWORK_ERROR', async (_name, makeService, call, context) => {
     const { api, client } = makeService();
     const networkError = Object.assign(new Error('socket ECONNRESET'), { code: 'ECONNRESET' });
     client.files.list.mockRejectedValue(networkError);

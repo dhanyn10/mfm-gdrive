@@ -2,6 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AuthView from '../AuthView';
 
+const electronAPI = vi.mocked(globalThis.electronAPI!);
+
 describe('AuthView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -14,6 +16,6 @@ describe('AuthView', () => {
     expect(button).toHaveTextContent('Authorize with Google');
 
     fireEvent.click(button);
-    expect(globalThis.electronAPI.authorize).toHaveBeenCalledTimes(1);
+    expect(electronAPI.authorize).toHaveBeenCalledTimes(1);
   });
 });

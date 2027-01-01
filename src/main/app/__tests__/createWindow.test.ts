@@ -1,18 +1,27 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import type { BrowserWindow as ElectronBrowserWindow } from 'electron';
 import { createMainWindow } from '../createWindow';
 
+class FakeBrowserWindow {
+  options: Record<string, unknown>;
+  loadURL = vi.fn();
+  loadFile = vi.fn();
+
+  constructor(options: Record<string, unknown>) {
+    this.options = options;
+  }
+}
+
 function createFakeBrowserWindow() {
-  const instances = [];
-  class FakeBrowserWindow {
-    constructor(options) {
-      this.options = options;
-      this.loadURL = vi.fn();
-      this.loadFile = vi.fn();
+  const instances: FakeBrowserWindow[] = [];
+  class TrackedFakeBrowserWindow extends FakeBrowserWindow {
+    constructor(options: Record<string, unknown>) {
+      super(options);
       instances.push(this);
     }
   }
-  return { FakeBrowserWindow, instances };
+  return { FakeBrowserWindow: TrackedFakeBrowserWindow, instances };
 }
 
 const baseArgs = {
@@ -23,9 +32,12 @@ const baseArgs = {
 
 describe('createMainWindow', () => {
   it('creates a hardened window (contextIsolation on, nodeIntegration off)', () => {
-    const { FakeBrowserWindow, instances } = createFakeBrowserWindow();
+    const { FakeBrowserWindow: TestBrowserWindow, instances } = createFakeBrowserWindow();
 
-    createMainWindow({ BrowserWindow: FakeBrowserWindow, ...baseArgs });
+    createMainWindow({
+      BrowserWindow: TestBrowserWindow as unknown as typeof ElectronBrowserWindow,
+      ...baseArgs,
+    });
 
     expect(instances).toHaveLength(1);
     const [window] = instances;
@@ -48,10 +60,10 @@ describe('createMainWindow', () => {
   });
 
   it('loads the dev server URL when provided', () => {
-    const { FakeBrowserWindow, instances } = createFakeBrowserWindow();
+    const { FakeBrowserWindow: TestBrowserWindow, instances } = createFakeBrowserWindow();
 
     createMainWindow({
-      BrowserWindow: FakeBrowserWindow,
+      BrowserWindow: TestBrowserWindow as unknown as typeof ElectronBrowserWindow,
       ...baseArgs,
       devServerUrl: 'http://localhost:5173',
     });

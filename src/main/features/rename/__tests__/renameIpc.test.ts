@@ -2,13 +2,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { registerRenameIpc, createUndoRenameHandler } from '../renameIpc';
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
+import type { IpcHandler, IpcRegistrar } from '../../../lib/trustedIpc';
 
 function createFakeIpcMain() {
-  const handlers = new Map();
-  return {
-    handlers,
-    handle: vi.fn((channel, handler) => handlers.set(channel, handler)),
+  const handlers = new Map<string, IpcHandler>();
+  const ipcMain: IpcRegistrar = {
+    handle: vi.fn((channel: string, handler: IpcHandler) => {
+      handlers.set(channel, handler);
+    }),
+    on: vi.fn(),
   };
+  return { handlers, ipcMain };
 }
 
 const createEvent = () => ({ sender: { send: vi.fn() } });
@@ -17,7 +21,7 @@ describe('renameIpc', () => {
   it('registers execute-operation and undo-rename handlers', async () => {
     const ipcMain = createFakeIpcMain();
     const renameFile = vi.fn().mockResolvedValue({ id: 'file-1', name: 'new' });
-    registerRenameIpc({ ipcMain, renameFile, logger: { error: vi.fn() } });
+    registerRenameIpc({ ipcMain: ipcMain.ipcMain, renameFile, logger: { error: vi.fn() } });
 
     expect([...ipcMain.handlers.keys()]).toEqual([
       IPC_CHANNELS.executeOperation,
@@ -25,10 +29,10 @@ describe('renameIpc', () => {
     ]);
 
     await expect(
-      ipcMain.handlers.get(IPC_CHANNELS.executeOperation)(createEvent(), 'replace', { search: 'a' }, [])
+      ipcMain.handlers.get(IPC_CHANNELS.executeOperation)!(createEvent(), 'replace', { search: 'a' }, [])
     ).resolves.toEqual([]);
     await expect(
-      ipcMain.handlers.get(IPC_CHANNELS.undoRename)(createEvent(), 'file-1', 'old')
+      ipcMain.handlers.get(IPC_CHANNELS.undoRename)!(createEvent(), 'file-1', 'old')
     ).resolves.toBe(true);
     expect(renameFile).toHaveBeenCalledWith('file-1', 'old');
   });
@@ -52,7 +56,7 @@ describe('renameIpc', () => {
     const event = createEvent();
 
     await expect(handler(event, '', 'old')).resolves.toBe(false);
-    await expect(handler(event, 'file-1', 42)).resolves.toBe(false);
+    await expect(handler(event, 'file-1', 42 as unknown as string)).resolves.toBe(false);
 
     expect(renameFile).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith('Invalid undo-rename payload:', expect.any(Error));

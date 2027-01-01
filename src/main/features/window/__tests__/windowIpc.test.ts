@@ -1,13 +1,21 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import type {
+  BrowserWindow as ElectronBrowserWindow,
+  Menu as ElectronMenu,
+  MenuItemConstructorOptions,
+} from 'electron';
 import { registerWindowIpc } from '../windowIpc';
 import { createMenuTemplates } from '../menuTemplates';
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
+import type { IpcHandler, IpcRegistrar } from '../../../lib/trustedIpc';
 
-function setup({ isMaximized = false } = {}) {
-  const listeners = new Map();
+function setup({ isMaximized = false }: { isMaximized?: boolean } = {}) {
+  const listeners = new Map<string, IpcHandler>();
   const ipcMain = {
-    on: vi.fn((channel, handler) => listeners.set(channel, handler)),
+    on: vi.fn((channel: string, handler: IpcHandler) => {
+      listeners.set(channel, handler);
+    }),
   };
   const window = {
     minimize: vi.fn(),
@@ -20,11 +28,16 @@ function setup({ isMaximized = false } = {}) {
     fromWebContents: vi.fn(() => window),
   };
   const popup = vi.fn();
-  const buildFromTemplate = vi.fn(() => ({ popup }));
+  const buildFromTemplate = vi.fn((_template: MenuItemConstructorOptions[]) => ({ popup }));
   const Menu = { buildFromTemplate };
-  const menuTemplates = { File: [{ role: 'quit' }] };
+  const menuTemplates: Record<string, MenuItemConstructorOptions[]> = { File: [{ role: 'quit' }] };
 
-  registerWindowIpc({ ipcMain, BrowserWindow, Menu, menuTemplates });
+  registerWindowIpc({
+    ipcMain: ipcMain as unknown as IpcRegistrar,
+    BrowserWindow: BrowserWindow as unknown as typeof ElectronBrowserWindow,
+    Menu: Menu as unknown as typeof ElectronMenu,
+    menuTemplates,
+  });
 
   return { listeners, ipcMain, window, BrowserWindow, Menu, buildFromTemplate, popup };
 }
@@ -35,21 +48,21 @@ describe('registerWindowIpc', () => {
   it('handles minimize, maximize/unmaximize and close', () => {
     const { listeners, window, BrowserWindow } = setup({ isMaximized: false });
 
-    listeners.get(IPC_CHANNELS.minimizeWindow)(event);
+    listeners.get(IPC_CHANNELS.minimizeWindow)!(event);
     expect(BrowserWindow.fromWebContents).toHaveBeenCalledWith(event.sender);
     expect(window.minimize).toHaveBeenCalled();
 
-    listeners.get(IPC_CHANNELS.maximizeWindow)(event);
+    listeners.get(IPC_CHANNELS.maximizeWindow)!(event);
     expect(window.maximize).toHaveBeenCalled();
 
-    listeners.get(IPC_CHANNELS.closeWindow)(event);
+    listeners.get(IPC_CHANNELS.closeWindow)!(event);
     expect(window.close).toHaveBeenCalled();
   });
 
   it('unmaximizes when the window is already maximized', () => {
     const { listeners, window } = setup({ isMaximized: true });
 
-    listeners.get(IPC_CHANNELS.maximizeWindow)(event);
+    listeners.get(IPC_CHANNELS.maximizeWindow)!(event);
 
     expect(window.unmaximize).toHaveBeenCalled();
     expect(window.maximize).not.toHaveBeenCalled();
@@ -57,7 +70,7 @@ describe('registerWindowIpc', () => {
 
   it('ignores show-submenu calls with invalid payloads', () => {
     const { listeners, buildFromTemplate } = setup();
-    const showSubmenu = listeners.get(IPC_CHANNELS.showSubmenu);
+    const showSubmenu = listeners.get(IPC_CHANNELS.showSubmenu)!;
 
     showSubmenu(event, 123, 10, 20);
     showSubmenu(event, 'File', '10', 20);
@@ -69,13 +82,13 @@ describe('registerWindowIpc', () => {
   it('shows a submenu popup only for known menu labels', () => {
     const { listeners, buildFromTemplate, popup, window } = setup();
 
-    listeners.get(IPC_CHANNELS.showSubmenu)(event, 'File', 10, 20);
+    listeners.get(IPC_CHANNELS.showSubmenu)!(event, 'File', 10, 20);
 
     expect(buildFromTemplate).toHaveBeenCalledWith([{ role: 'quit' }]);
     expect(popup).toHaveBeenCalledWith({ window, x: 10, y: 20 });
 
     buildFromTemplate.mockClear();
-    listeners.get(IPC_CHANNELS.showSubmenu)(event, 'Unknown', 0, 0);
+    listeners.get(IPC_CHANNELS.showSubmenu)!(event, 'Unknown', 0, 0);
     expect(buildFromTemplate).not.toHaveBeenCalled();
   });
 });
@@ -88,7 +101,8 @@ describe('createMenuTemplates', () => {
     expect(Object.keys(templates)).toEqual(['File', 'View', 'Window', 'Help']);
     expect(templates.File).toEqual([{ role: 'quit' }]);
 
-    await templates.Help[0].click();
+    const helpClick = templates.Help[0].click as unknown as () => Promise<void>;
+    await helpClick();
     expect(openExternal).toHaveBeenCalledWith('https://electronjs.org');
   });
 });

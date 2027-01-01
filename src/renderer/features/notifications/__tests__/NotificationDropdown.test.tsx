@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '../../../__tests__/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NotificationDropdown from '../NotificationDropdown';
+import type { NotificationItem } from '../notificationsSlice';
 import { createNotificationsState } from '../../../__tests__/state-fixtures';
 
-const notificationFixtures = [
+const electronAPI = vi.mocked(globalThis.electronAPI!);
+
+const notificationFixtures: NotificationItem[] = [
   {
     id: 1,
     time: '10:00',
@@ -32,7 +35,7 @@ describe('NotificationDropdown', () => {
   });
 
   it('opens notifications, highlights files on hover and undoes a rename', async () => {
-    globalThis.electronAPI.undoRename.mockResolvedValue(true);
+    electronAPI.undoRename.mockResolvedValue(true);
     const { store } = render(<NotificationDropdown count={3} />, {
       preloadedState: {
         notifications: createNotificationsState({
@@ -55,7 +58,7 @@ describe('NotificationDropdown', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
 
     await waitFor(() =>
-      expect(globalThis.electronAPI.undoRename).toHaveBeenCalledWith('file-1', 'A.txt')
+      expect(electronAPI.undoRename).toHaveBeenCalledWith('file-1', 'A.txt')
     );
     await waitFor(() => expect(store.getState().drive.refreshTrigger).toBe(1));
     await waitFor(

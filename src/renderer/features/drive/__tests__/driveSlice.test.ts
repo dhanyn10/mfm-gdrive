@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAppStore } from '@/app/store';
+import { createAppStore, type AppStore } from '@/app/store';
 import { apiClient } from '@shared/lib/apiClient';
 import { showToast } from '@shared/lib/toast';
 import {
@@ -21,7 +21,7 @@ vi.mock('@shared/lib/toast', () => ({
 }));
 
 describe('drive feature', () => {
-  let store;
+  let store: AppStore;
 
   beforeEach(() => {
     store = createAppStore();

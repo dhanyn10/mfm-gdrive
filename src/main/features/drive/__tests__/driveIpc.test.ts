@@ -2,19 +2,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { registerDriveIpc } from '../driveIpc';
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
+import type { IpcHandler, IpcRegistrar } from '../../../lib/trustedIpc';
+
+type DriveIpcApi = Parameters<typeof registerDriveIpc>[0]['driveApi'];
 
 function createFakeIpcMain() {
-  const handlers = new Map();
-  return {
-    handlers,
-    handle: vi.fn((channel, handler) => handlers.set(channel, handler)),
+  const handlers = new Map<string, IpcHandler>();
+  const ipcMain: IpcRegistrar = {
+    handle: vi.fn((channel: string, handler: IpcHandler) => {
+      handlers.set(channel, handler);
+    }),
+    on: vi.fn(),
   };
+  return { handlers, ipcMain };
 }
 
-function register(driveApi) {
+function register(driveApi: DriveIpcApi) {
   const ipcMain = createFakeIpcMain();
   const logger = { error: vi.fn() };
-  registerDriveIpc({ ipcMain, driveApi, logger });
+  registerDriveIpc({ ipcMain: ipcMain.ipcMain, driveApi, logger });
   return { ipcMain, logger };
 }
 
@@ -33,7 +39,7 @@ describe('registerDriveIpc', () => {
       getFiles: vi.fn(),
     };
     const { ipcMain } = register(driveApi);
-    const handler = ipcMain.handlers.get(IPC_CHANNELS.getFolders);
+    const handler = ipcMain.handlers.get(IPC_CHANNELS.getFolders)!;
 
     const result = await handler(createEvent(), 'parent', 'token', 3000);
 
@@ -56,7 +62,7 @@ describe('registerDriveIpc', () => {
       }),
     };
     const { ipcMain } = register(driveApi);
-    const handler = ipcMain.handlers.get(IPC_CHANNELS.getFiles);
+    const handler = ipcMain.handlers.get(IPC_CHANNELS.getFiles)!;
 
     const result = await handler(createEvent(), 'folder-1');
 
@@ -77,7 +83,7 @@ describe('registerDriveIpc', () => {
     const { ipcMain } = register(driveApi);
     const event = createEvent();
 
-    const result = await ipcMain.handlers.get(IPC_CHANNELS.getFolders)(event);
+    const result = await ipcMain.handlers.get(IPC_CHANNELS.getFolders)!(event);
 
     expect(result).toEqual({ folders: [], nextPageToken: null, authorized: false });
     expect(event.sender.send).toHaveBeenCalledWith(IPC_CHANNELS.authRequired);
@@ -86,14 +92,14 @@ describe('registerDriveIpc', () => {
   it('returns error information when the drive function throws', async () => {
     const failure = Object.assign(new Error('network down'), { code: 'NETWORK_ERROR' });
     const driveApi = {
-      async getFolders() {
+      async getFolders(): Promise<never> {
         throw failure;
       },
       getFiles: vi.fn(),
     };
     const { ipcMain, logger } = register(driveApi);
 
-    const result = await ipcMain.handlers.get(IPC_CHANNELS.getFolders)(createEvent());
+    const result = await ipcMain.handlers.get(IPC_CHANNELS.getFolders)!(createEvent());
 
     expect(result).toEqual({
       folders: [],
@@ -112,15 +118,15 @@ describe('registerDriveIpc', () => {
     const { ipcMain } = register(driveApi);
 
     await expect(
-      ipcMain.handlers.get(IPC_CHANNELS.getFolders)(createEvent(), 123)
+      ipcMain.handlers.get(IPC_CHANNELS.getFolders)!(createEvent(), 123)
     ).resolves.toMatchObject({ folders: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
 
     await expect(
-      ipcMain.handlers.get(IPC_CHANNELS.getFolders)(createEvent(), 'root', null, 'fast')
+      ipcMain.handlers.get(IPC_CHANNELS.getFolders)!(createEvent(), 'root', null, 'fast')
     ).resolves.toMatchObject({ folders: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
 
     await expect(
-      ipcMain.handlers.get(IPC_CHANNELS.getFiles)(createEvent(), null)
+      ipcMain.handlers.get(IPC_CHANNELS.getFiles)!(createEvent(), null)
     ).resolves.toMatchObject({ files: [], nextPageToken: null, errorCode: 'INVALID_PAYLOAD' });
 
     expect(driveApi.getFolders).not.toHaveBeenCalled();
