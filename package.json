@@ -76,11 +76,6 @@
     "email": "dhanyn.dhan@gmail.com"
   },
   "license": "MIT",
-  "pnpm": {
-    "overrides": {
-      "tar": "^8.2.3"
-    }
-  },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",

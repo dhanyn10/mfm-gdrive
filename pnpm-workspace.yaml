@@ -1,2 +1,5 @@
 allowBuilds:
   electron: true
+
+overrides:
+  tar: ^8.2.3

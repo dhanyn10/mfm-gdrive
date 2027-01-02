@@ -1,6 +1,21 @@
 import { useEffect, useState, useRef } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
-import { selectFolder, setCurrentParentId, pushParentHistory, popParentHistory, fetchFolders, setSearchResults } from './driveSlice';
+import {
+  selectFolder,
+  setCurrentParentId,
+  pushParentHistory,
+  popParentHistory,
+  fetchFolders,
+  setSearchResults,
+  selectFolders,
+  selectIsLoadingFolders,
+  selectSelectedFolderId,
+  selectCurrentParentId,
+  selectParentHistory,
+  selectNextFoldersPageToken,
+  selectRefreshTrigger,
+  selectSearchResults,
+} from './driveSlice';
 import { selectIsAuthorized } from '@/features/auth';
 import { Spinner } from '@shared/ui/Spinner';
 import type { DriveItem } from '@shared/contracts/ipc';
@@ -16,20 +31,20 @@ interface HighlightPart {
 
 function FolderList() {
   const dispatch = useAppDispatch();
-  const folders = useAppSelector((state) => state.drive.folders);
-  const isLoading = useAppSelector((state) => state.drive.isLoadingFolders);
-  const selectedFolderId = useAppSelector((state) => state.drive.selectedFolderId);
+  const folders = useAppSelector(selectFolders);
+  const isLoading = useAppSelector(selectIsLoadingFolders);
+  const selectedFolderId = useAppSelector(selectSelectedFolderId);
   const isAuthorized = useAppSelector(selectIsAuthorized);
 
-  const currentParentId = useAppSelector((state) => state.drive.currentParentId);
-  const parentHistory = useAppSelector((state) => state.drive.parentHistory);
-  const nextFoldersPageToken = useAppSelector((state) => state.drive.nextFoldersPageToken);
-  const refreshTrigger = useAppSelector((state) => state.drive.refreshTrigger);
+  const currentParentId = useAppSelector(selectCurrentParentId);
+  const parentHistory = useAppSelector(selectParentHistory);
+  const nextFoldersPageToken = useAppSelector(selectNextFoldersPageToken);
+  const refreshTrigger = useAppSelector(selectRefreshTrigger);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const searchResults = useAppSelector((state) => state.drive.searchResults);
+  const searchResults = useAppSelector(selectSearchResults);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [scrollRequestTimestamp, setScrollRequestTimestamp] = useState(0);
 

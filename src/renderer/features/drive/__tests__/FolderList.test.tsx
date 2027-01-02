@@ -154,4 +154,103 @@ describe('FolderList Component', () => {
 
     expect(await screen.findByText('No folders found in this directory')).toBeDefined();
   });
+
+  it('selects a folder on click and navigates into it on double-click', async () => {
+    const { store } = render(<FolderList />, { preloadedState: initialState });
+
+    const folderButton = (await screen.findByText('Important Folder A')).closest('button');
+    expect(folderButton).not.toBeNull();
+
+    fireEvent.click(folderButton!);
+    expect(store.getState().drive.selectedFolderId).toBe('target-1');
+
+    fireEvent.doubleClick(folderButton!);
+    expect(store.getState().drive.currentParentId).toBe('target-1');
+    expect(store.getState().drive.parentHistory).toEqual(['root']);
+    expect(store.getState().drive.selectedFolderId).toBeNull();
+    await waitFor(() => expect(electronAPI.getFolders).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(store.getState().drive.isLoadingFolders).toBe(false));
+  });
+
+  it('navigates up using parent history', async () => {
+    const stateWithHistory = createPreloadedState({
+      drive: createDriveState({
+        folders: testFolders,
+        selectedFolderId: null,
+        parentHistory: ['root'],
+        currentParentId: '1',
+      }),
+    });
+    const { store } = render(<FolderList />, { preloadedState: stateWithHistory });
+
+    fireEvent.click(await screen.findByTitle('Go Up'));
+
+    expect(store.getState().drive.currentParentId).toBe('root');
+    expect(store.getState().drive.selectedFolderId).toBeNull();
+    await waitFor(() => expect(electronAPI.getFolders).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(store.getState().drive.isLoadingFolders).toBe(false));
+  });
+
+  it('selects a folder from search results and closes the search', async () => {
+    const { store } = render(<FolderList />, { preloadedState: initialState });
+
+    fireEvent.click(screen.getByTitle('Search folders'));
+    const searchInput = await screen.findByPlaceholderText('Search folders...');
+    fireEvent.change(searchInput, { target: { value: 'Important' } });
+
+    const searchContainer = searchInput.parentElement!;
+    let targetButton: HTMLElement | undefined;
+    await waitFor(() => {
+      targetButton = within(searchContainer)
+        .getAllByRole('button')
+        .find((button) => button.textContent?.includes('Important Folder A'));
+      expect(targetButton).toBeDefined();
+    });
+    fireEvent.click(targetButton!);
+
+    expect(store.getState().drive.selectedFolderId).toBe('target-1');
+    await waitFor(() => {
+      expect(screen.queryByPlaceholderText('Search folders...')).toBeNull();
+    });
+  });
+
+  it('shows no matches and closes the dropdown on outside click', async () => {
+    render(<FolderList />, { preloadedState: initialState });
+
+    fireEvent.click(screen.getByTitle('Search folders'));
+    const searchInput = await screen.findByPlaceholderText('Search folders...');
+    fireEvent.change(searchInput, { target: { value: 'does-not-exist' } });
+
+    expect(await screen.findByText('No matches found')).toBeDefined();
+
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(screen.queryByText('No matches found')).toBeNull();
+    });
+  });
+
+  it('loads more folders when a next page token exists', async () => {
+    electronAPI.getFolders
+      .mockResolvedValueOnce({ folders: testFolders, nextPageToken: 'next-folders-token' })
+      .mockResolvedValueOnce({
+        folders: [{ id: 'extra', name: 'Extra Folder' }],
+        nextPageToken: null,
+      });
+    const stateWithMore = createPreloadedState({
+      drive: createDriveState({
+        folders: testFolders,
+        nextFoldersPageToken: 'next-folders-token',
+      }),
+    });
+    const { store } = render(<FolderList />, { preloadedState: stateWithMore });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more folders' }));
+
+    await waitFor(() =>
+      expect(electronAPI.getFolders).toHaveBeenCalledWith('root', 'next-folders-token', null)
+    );
+    await waitFor(() => {
+      expect(store.getState().drive.folders.some((f) => f.id === 'extra')).toBe(true);
+    });
+  });
 });

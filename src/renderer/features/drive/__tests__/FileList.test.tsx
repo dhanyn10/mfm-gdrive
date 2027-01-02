@@ -93,25 +93,31 @@ describe('FileList', () => {
   });
 
   it('loads more files and reports empty results', async () => {
-    electronAPI.getFiles.mockResolvedValue({ files: [], nextPageToken: null });
-    renderWithDrive(
-      { files: [], nextFilesPageToken: 'next-page' },
-      {}
-    );
+    electronAPI.getFiles
+      .mockResolvedValueOnce({
+        files: [FILE_ONE, FILE_TWO],
+        nextPageToken: 'next-page',
+      })
+      .mockResolvedValueOnce({
+        files: [{ id: 'file-3', name: 'extra.jpg' }],
+        nextPageToken: null,
+      });
 
-    expect(await screen.findByText('No files found in this folder')).toBeVisible();
+    const { store } = renderWithDrive({ nextFilesPageToken: 'next-page' });
+
+    await screen.findByText('IMG5.jpg');
     expect(electronAPI.getFiles).toHaveBeenCalledWith('folder-1', null, null);
 
-    electronAPI.getFiles.mockResolvedValue({
-      files: [FILE_ONE],
-      nextPageToken: 'next-page',
-    });
-    renderWithDrive({ nextFilesPageToken: 'next-page' });
-    const loadMore = await screen.findByRole('button', { name: 'Load more files' });
-    fireEvent.click(loadMore);
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more files' }));
     await waitFor(() =>
       expect(electronAPI.getFiles).toHaveBeenCalledWith('folder-1', 'next-page', null)
     );
+    expect(await screen.findByText('extra.jpg')).toBeVisible();
+    expect(store.getState().drive.files.map((f) => f.id)).toEqual([
+      'file-1',
+      'file-2',
+      'file-3',
+    ]);
   });
 
   it('renders a loading spinner while files are loading', async () => {

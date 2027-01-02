@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '../../../__tests__/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DriveState } from '@/features/drive';
+import { showToast } from '@shared/lib/toast';
 import ExecuteSidebar from '../ExecuteSidebar';
 import { FILE_ONE, FILE_TWO, createDriveState } from '../../../__tests__/state-fixtures';
+
+vi.mock('@shared/lib/toast', () => ({
+  showToast: vi.fn(),
+}));
 
 const electronAPI = vi.mocked(globalThis.electronAPI!);
 
@@ -118,5 +123,75 @@ describe('ExecuteSidebar + useOperationManager', () => {
     });
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it('shows an error toast for timeout/network execution errors', async () => {
+    electronAPI.executeOperation.mockResolvedValue({
+      error: 'Request timed out',
+      errorCode: 'ETIMEDOUT',
+    });
+    const { store } = renderSidebar();
+
+    selectOperation('Pad Filename');
+    fireEvent.change(document.getElementById('padCount')!, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'RUN OPERATION' }));
+
+    await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ className: 'error-toast' })
+    );
+    expect(store.getState().notifications.notifications).toHaveLength(0);
+  });
+
+  it('does nothing when the main process returns no result', async () => {
+    electronAPI.executeOperation.mockResolvedValue(undefined);
+    const { store } = renderSidebar();
+
+    selectOperation('Pad Filename');
+    fireEvent.change(document.getElementById('padCount')!, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'RUN OPERATION' }));
+
+    await waitFor(() => expect(electronAPI.executeOperation).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'RUN OPERATION' })).toBeVisible()
+    );
+    expect(store.getState().drive.files).toEqual([FILE_ONE, FILE_TWO]);
+    expect(store.getState().drive.selectedFileIds).toEqual(['file-1']);
+  });
+
+  it('keeps RUN OPERATION disabled until an operation is selected', () => {
+    renderSidebar();
+
+    expect(screen.getByRole('button', { name: 'RUN OPERATION' })).toBeDisabled();
+    selectOperation('Pad Filename');
+    expect(screen.getByRole('button', { name: 'RUN OPERATION' })).toBeEnabled();
+  });
+
+  it('skips execution when there are no target files or params are incomplete', () => {
+    renderSidebar({ selectedFileIds: [] });
+
+    selectOperation('Pad Filename');
+    fireEvent.change(document.getElementById('padCount')!, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'RUN OPERATION' }));
+    expect(electronAPI.executeOperation).not.toHaveBeenCalled();
+  });
+
+  it('skips execution when required parameters are missing', () => {
+    renderSidebar();
+
+    selectOperation('Replace Text');
+    fireEvent.click(screen.getByRole('button', { name: 'RUN OPERATION' }));
+    expect(electronAPI.executeOperation).not.toHaveBeenCalled();
+  });
+
+  it('keeps slice start and end ordered while adjusting ranges', () => {
+    const { store } = renderSidebar();
+
+    selectOperation('Slice Text');
+    fireEvent.change(screen.getByLabelText('Start index'), { target: { value: '5' } });
+    expect(store.getState().rename.slicePreview).toMatchObject({ start: 5, end: 5 });
+
+    fireEvent.change(screen.getByLabelText('End index'), { target: { value: '2' } });
+    expect(store.getState().rename.slicePreview).toMatchObject({ start: 2, end: 2 });
   });
 });
