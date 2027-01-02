@@ -8,15 +8,15 @@ import {
   assertShowSubmenuRequest,
 } from '../validation';
 
-function expectInvalid(fn) {
-  let caught;
+function expectInvalid(fn: () => void) {
+  let caught: unknown;
   try {
     fn();
   } catch (error) {
     caught = error;
   }
   expect(caught).toBeInstanceOf(IpcValidationError);
-  expect(caught.code).toBe('INVALID_PAYLOAD');
+  expect((caught as IpcValidationError).code).toBe('INVALID_PAYLOAD');
 }
 
 const validFiles = [{ id: 'file-1', name: 'report.pdf' }];

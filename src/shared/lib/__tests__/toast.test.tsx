@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Options as ToastifyOptions } from 'toastify-js';
 
 vi.mock('toastify-js', () => ({
-  default: vi.fn((options) => ({
+  default: vi.fn((options: ToastifyOptions) => ({
     showToast: vi.fn(),
     hideToast: vi.fn(),
     toastElement: { remove: vi.fn() },
@@ -20,6 +21,9 @@ import Toastify from 'toastify-js';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '../toast';
 
+const ToastifyMock = vi.mocked(Toastify);
+const createRootMock = vi.mocked(createRoot);
+
 describe('showToast', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -34,12 +38,12 @@ describe('showToast', () => {
     const callback = vi.fn();
     const instance = showToast({ text: 'Hello', duration: 3000, callback });
 
-    expect(Toastify).toHaveBeenCalledTimes(1);
+    expect(ToastifyMock).toHaveBeenCalledTimes(1);
     expect(instance.showToast).toHaveBeenCalledTimes(1);
-    const options = Toastify.mock.calls[0][0];
+    const options = ToastifyMock.mock.calls[0][0];
     expect(options.text).toBe('Hello');
 
-    options.callback();
+    options.callback!();
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
@@ -49,14 +53,14 @@ describe('showToast', () => {
 
     showToast({ component: <span>Boom</span>, callback });
 
-    expect(createRoot).toHaveBeenCalledTimes(1);
-    const root = createRoot.mock.results[0].value;
+    expect(createRootMock).toHaveBeenCalledTimes(1);
+    const root = createRootMock.mock.results[0].value;
     expect(root.render).toHaveBeenCalledTimes(1);
 
-    const options = Toastify.mock.calls[0][0];
+    const options = ToastifyMock.mock.calls[0][0];
     expect(options.node).toBeInstanceOf(HTMLElement);
 
-    options.callback();
+    options.callback!();
     expect(callback).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(300);
     expect(root.unmount).toHaveBeenCalledTimes(1);
@@ -67,7 +71,7 @@ describe('showToast', () => {
       showToast({ text: `Toast ${index}` });
     }
 
-    const oldest = Toastify.mock.results[0].value;
+    const oldest = ToastifyMock.mock.results[0].value;
     expect(oldest.hideToast).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ElectronAPI } from '../apiClient';
 import { apiClient } from '../apiClient';
 
 describe('apiClient', () => {
-  let originalBridge;
+  let originalBridge: ElectronAPI | undefined;
 
   beforeEach(() => {
     originalBridge = globalThis.electronAPI;
@@ -14,16 +15,17 @@ describe('apiClient', () => {
   });
 
   it('delegates calls to the preload bridge', async () => {
+    const electronAPI = vi.mocked(globalThis.electronAPI!);
     const params = { search: 'a', replace: 'b' };
     const files = [{ id: '1', name: 'a.txt' }];
-    globalThis.electronAPI.executeOperation.mockResolvedValue([{ id: '1', newName: 'b.txt' }]);
-    globalThis.electronAPI.getFolders.mockResolvedValue({ folders: [], nextPageToken: null });
+    electronAPI.executeOperation.mockResolvedValue([{ id: '1', newName: 'b.txt' }]);
+    electronAPI.getFolders.mockResolvedValue({ folders: [], nextPageToken: null });
 
     await apiClient.getFolders('root', 'next', 5000);
-    expect(globalThis.electronAPI.getFolders).toHaveBeenCalledWith('root', 'next', 5000);
+    expect(electronAPI.getFolders).toHaveBeenCalledWith('root', 'next', 5000);
 
     await apiClient.getFiles('folder-1');
-    expect(globalThis.electronAPI.getFiles).toHaveBeenCalledWith('folder-1', undefined, undefined);
+    expect(electronAPI.getFiles).toHaveBeenCalledWith('folder-1', undefined, undefined);
 
     await expect(apiClient.executeOperation('replace', params, files)).resolves.toEqual([
       { id: '1', newName: 'b.txt' },
@@ -35,16 +37,16 @@ describe('apiClient', () => {
     apiClient.showSubmenu('File', 1, 2);
     apiClient.authorize();
 
-    expect(globalThis.electronAPI.undoRename).toHaveBeenCalledWith('1', 'old.txt');
-    expect(globalThis.electronAPI.minimizeWindow).toHaveBeenCalled();
-    expect(globalThis.electronAPI.maximizeWindow).toHaveBeenCalled();
-    expect(globalThis.electronAPI.closeWindow).toHaveBeenCalled();
-    expect(globalThis.electronAPI.showSubmenu).toHaveBeenCalledWith('File', 1, 2);
-    expect(globalThis.electronAPI.authorize).toHaveBeenCalled();
+    expect(electronAPI.undoRename).toHaveBeenCalledWith('1', 'old.txt');
+    expect(electronAPI.minimizeWindow).toHaveBeenCalled();
+    expect(electronAPI.maximizeWindow).toHaveBeenCalled();
+    expect(electronAPI.closeWindow).toHaveBeenCalled();
+    expect(electronAPI.showSubmenu).toHaveBeenCalledWith('File', 1, 2);
+    expect(electronAPI.authorize).toHaveBeenCalled();
   });
 
   it('returns noop unsubscribe functions when the bridge is missing', () => {
-    delete globalThis.electronAPI;
+    Reflect.deleteProperty(globalThis, 'electronAPI');
 
     expect(apiClient.checkAuth()).toBeUndefined();
     const unsubscribe = apiClient.onUpdateStatus(() => {});

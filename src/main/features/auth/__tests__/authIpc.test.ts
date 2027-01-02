@@ -1,40 +1,40 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { registerAuthIpc } from '../authIpc';
+import type { RegisterAuthIpcDeps } from '../authIpc';
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
+import type { IpcHandler, IpcRegistrar } from '../../../lib/trustedIpc';
 
 function createFakeIpcMain() {
-  const handlers = new Map();
-  const listeners = new Map();
-  return {
-    handlers,
-    listeners,
-    handle: vi.fn((channel, handler) => handlers.set(channel, handler)),
-    on: vi.fn((channel, handler) => listeners.set(channel, handler)),
+  const handlers = new Map<string, IpcHandler>();
+  const listeners = new Map<string, IpcHandler>();
+  const ipcMain: IpcRegistrar = {
+    handle: vi.fn((channel: string, handler: IpcHandler) => {
+      handlers.set(channel, handler);
+    }),
+    on: vi.fn((channel: string, handler: IpcHandler) => {
+      listeners.set(channel, handler);
+    }),
   };
+  return { handlers, listeners, ipcMain };
 }
 
-function register(overrides = {}) {
+function register(overrides: { authorize?: RegisterAuthIpcDeps['authorize'] } = {}) {
   const ipcMain = createFakeIpcMain();
   const logger = { error: vi.fn() };
-  const deps = {
-    ipcMain,
-    authorize: vi.fn().mockResolvedValue(null),
-    logger,
-    ...overrides,
-  };
-  registerAuthIpc(deps);
-  return { ipcMain, logger, ...deps };
+  const authorize = overrides.authorize ?? vi.fn().mockResolvedValue(null);
+  registerAuthIpc({ ipcMain: ipcMain.ipcMain, authorize, logger });
+  return { ipcMain, logger, authorize };
 }
 
 describe('registerAuthIpc', () => {
   it('checkAuth returns whether authorize produced a client', async () => {
     const authorize = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ files: {} });
     const { ipcMain } = register({ authorize });
-    const handler = ipcMain.handlers.get(IPC_CHANNELS.checkAuth);
+    const handler = ipcMain.handlers.get(IPC_CHANNELS.checkAuth)!;
 
-    await expect(handler()).resolves.toBe(false);
-    await expect(handler()).resolves.toBe(true);
+    await expect(handler({})).resolves.toBe(false);
+    await expect(handler({})).resolves.toBe(true);
     expect(authorize).toHaveBeenCalledWith(null);
   });
 
@@ -43,7 +43,7 @@ describe('registerAuthIpc', () => {
     const { ipcMain } = register({ authorize });
     const event = { sender: { send: vi.fn() } };
 
-    await ipcMain.listeners.get(IPC_CHANNELS.authorize)(event);
+    await ipcMain.listeners.get(IPC_CHANNELS.authorize)!(event);
 
     expect(authorize).toHaveBeenCalledWith(event);
     expect(event.sender.send).toHaveBeenCalledWith(IPC_CHANNELS.authSuccess);
@@ -54,7 +54,7 @@ describe('registerAuthIpc', () => {
     const { ipcMain } = register({ authorize });
     const event = { sender: { send: vi.fn() } };
 
-    await ipcMain.listeners.get(IPC_CHANNELS.authorize)(event);
+    await ipcMain.listeners.get(IPC_CHANNELS.authorize)!(event);
 
     expect(event.sender.send).toHaveBeenCalledWith(IPC_CHANNELS.authRequired);
   });
@@ -64,7 +64,7 @@ describe('registerAuthIpc', () => {
     const authorize = vi.fn().mockRejectedValueOnce(unexpected).mockRejectedValueOnce(new Error('Not authorized'));
     const { ipcMain, logger } = register({ authorize });
     const event = { sender: { send: vi.fn() } };
-    const listener = ipcMain.listeners.get(IPC_CHANNELS.authorize);
+    const listener = ipcMain.listeners.get(IPC_CHANNELS.authorize)!;
 
     await listener(event);
     expect(logger.error).toHaveBeenCalledWith('Auth error:', unexpected);

@@ -5,3 +5,4 @@ export {
   setAuthorized,
   selectIsAuthorized,
 } from './authSlice';
+export type { AuthState } from './authSlice';

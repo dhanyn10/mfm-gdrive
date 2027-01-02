@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createAppStore } from '@/app/store';
+import { createAppStore, type AppStore } from '@/app/store';
 import {
   toggleFolders,
   toggleExecute,
@@ -9,13 +9,13 @@ import {
 } from '@/features/layout';
 import { setOperationPreview, setSlicePreview, selectOperationPreview, selectSlicePreview } from '@/features/rename';
 
-const activatePreviews = (store) => {
+const activatePreviews = (store: AppStore) => {
   store.dispatch(setOperationPreview({ active: true, type: 'replace', params: { search: 'a', replace: 'b' } }));
   store.dispatch(setSlicePreview({ active: true, start: 1, end: 2 }));
 };
 
 describe('layout feature + preview reset reaction', () => {
-  let store;
+  let store: AppStore;
 
   beforeEach(() => {
     store = createAppStore();

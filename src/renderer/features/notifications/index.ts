@@ -11,6 +11,11 @@ export {
   selectIsNotificationDropdownOpen,
   selectHoveredFileId,
 } from './notificationsSlice';
-export type { NotificationItem, NotificationType, NewNotification } from './notificationsSlice';
+export type {
+  NotificationItem,
+  NotificationType,
+  NewNotification,
+  NotificationsState,
+} from './notificationsSlice';
 export { presentDriveError } from './errorReporting';
 export type { DriveErrorInfo } from './errorReporting';

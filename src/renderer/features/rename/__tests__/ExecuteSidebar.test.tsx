@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '../../../__tests__/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DriveState } from '@/features/drive';
 import ExecuteSidebar from '../ExecuteSidebar';
 import { FILE_ONE, FILE_TWO, createDriveState } from '../../../__tests__/state-fixtures';
 
-const renderSidebar = (driveOverrides = {}) =>
+const electronAPI = vi.mocked(globalThis.electronAPI!);
+
+const renderSidebar = (driveOverrides: Partial<DriveState> = {}) =>
   render(<ExecuteSidebar />, {
     preloadedState: {
       drive: createDriveState({
@@ -14,8 +17,8 @@ const renderSidebar = (driveOverrides = {}) =>
     },
   });
 
-const selectOperation = (label) => {
-  fireEvent.click(document.getElementById('operationDropdown'));
+const selectOperation = (label: string) => {
+  fireEvent.click(document.getElementById('operationDropdown')!);
   fireEvent.click(screen.getByRole('button', { name: label }));
 };
 
@@ -31,8 +34,8 @@ describe('ExecuteSidebar + useOperationManager', () => {
     expect(screen.getByText('Target: 1 file(s)')).toBeVisible();
 
     selectOperation('Replace Text');
-    fireEvent.change(document.getElementById('replaceTarget'), { target: { value: 'IMG' } });
-    fireEvent.change(document.getElementById('replaceWith'), { target: { value: 'PHOTO' } });
+    fireEvent.change(document.getElementById('replaceTarget')!, { target: { value: 'IMG' } });
+    fireEvent.change(document.getElementById('replaceWith')!, { target: { value: 'PHOTO' } });
     expect(store.getState().rename.operationPreview).toMatchObject({
       active: true,
       type: 'replace',
@@ -49,7 +52,7 @@ describe('ExecuteSidebar + useOperationManager', () => {
     });
 
     selectOperation('Pad Filename');
-    fireEvent.change(document.getElementById('padCount'), { target: { value: '3' } });
+    fireEvent.change(document.getElementById('padCount')!, { target: { value: '3' } });
     expect(store.getState().rename.operationPreview).toMatchObject({
       active: true,
       type: 'pad',
@@ -58,16 +61,16 @@ describe('ExecuteSidebar + useOperationManager', () => {
   });
 
   it('executes an operation, updates files in the store and clears selection', async () => {
-    globalThis.electronAPI.executeOperation.mockResolvedValue([
+    electronAPI.executeOperation.mockResolvedValue([
       { id: 'file-1', newName: 'IMG005.jpg' },
     ]);
     const { store } = renderSidebar();
 
     selectOperation('Pad Filename');
-    fireEvent.change(document.getElementById('padCount'), { target: { value: '3' } });
+    fireEvent.change(document.getElementById('padCount')!, { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'RUN OPERATION' }));
 
-    await waitFor(() => expect(globalThis.electronAPI.executeOperation).toHaveBeenCalledWith(
+    await waitFor(() => expect(electronAPI.executeOperation).toHaveBeenCalledWith(
       'pad',
       { position: 'start', count: 3, char: '0' },
       [FILE_ONE]
@@ -79,14 +82,14 @@ describe('ExecuteSidebar + useOperationManager', () => {
   });
 
   it('shows notifications for execution errors returned by the main process', async () => {
-    globalThis.electronAPI.executeOperation.mockResolvedValue({
+    electronAPI.executeOperation.mockResolvedValue({
       error: 'boom',
       errorCode: 'UNKNOWN',
     });
     const { store } = renderSidebar();
 
     selectOperation('Replace Text');
-    fireEvent.change(document.getElementById('replaceTarget'), { target: { value: 'IMG' } });
+    fireEvent.change(document.getElementById('replaceTarget')!, { target: { value: 'IMG' } });
     fireEvent.click(screen.getByRole('button', { name: 'RUN OPERATION' }));
 
     await waitFor(() => {
@@ -100,11 +103,11 @@ describe('ExecuteSidebar + useOperationManager', () => {
 
   it('handles rejected execution requests', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    globalThis.electronAPI.executeOperation.mockRejectedValue(new Error('crash'));
+    electronAPI.executeOperation.mockRejectedValue(new Error('crash'));
     const { store } = renderSidebar();
 
     selectOperation('Replace Text');
-    fireEvent.change(document.getElementById('replaceTarget'), { target: { value: 'IMG' } });
+    fireEvent.change(document.getElementById('replaceTarget')!, { target: { value: 'IMG' } });
     fireEvent.click(screen.getByRole('button', { name: 'RUN OPERATION' }));
 
     await waitFor(() => {

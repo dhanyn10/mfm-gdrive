@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Navigation from '../Navigation';
 import { createDriveState, createPreloadedState } from '../../../__tests__/state-fixtures';
 
+const electronAPI = vi.mocked(globalThis.electronAPI!);
+
 describe('Navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -28,8 +30,8 @@ describe('Navigation', () => {
 
     fireEvent.click(screen.getByTestId('refresh-button'));
     await waitFor(() => {
-      expect(globalThis.electronAPI.getFolders).toHaveBeenCalledWith('root', null, 5000);
-      expect(globalThis.electronAPI.getFiles).toHaveBeenCalledWith('folder-1', null, 5000);
+      expect(electronAPI.getFolders).toHaveBeenCalledWith('root', null, 5000);
+      expect(electronAPI.getFiles).toHaveBeenCalledWith('folder-1', null, 5000);
     });
   });
 

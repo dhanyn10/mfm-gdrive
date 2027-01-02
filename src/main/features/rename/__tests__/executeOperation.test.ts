@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createExecuteOperationHandler } from '../executeOperation';
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc';
+import type { RenameOperationType, RenameParams } from '../../../../shared/contracts/ipc';
 
 const createEvent = () => ({
   sender: {
@@ -50,7 +51,7 @@ describe('createExecuteOperationHandler (characterization of existing behavior)'
   });
 
   it('supports slice and pad operations via the shared domain module', async () => {
-    const renameFile = vi.fn((id, name) => Promise.resolve({ id, name }));
+    const renameFile = vi.fn((id: string, name: string) => Promise.resolve({ id, name }));
     const handler = createExecuteOperationHandler({ renameFile });
     const event = createEvent();
 
@@ -105,11 +106,11 @@ describe('createExecuteOperationHandler (characterization of existing behavior)'
     const event = createEvent();
 
     await expect(
-      handler(event, 'replace', { search: 42 }, [{ id: '1', name: 'a.txt' }])
+      handler(event, 'replace', { search: 42 } as unknown as RenameParams, [{ id: '1', name: 'a.txt' }])
     ).resolves.toEqual({ error: 'replace.search must be a string', errorCode: 'INVALID_PAYLOAD' });
 
     await expect(
-      handler(event, 'unknown', {}, [{ id: '1', name: 'a.txt' }])
+      handler(event, 'unknown' as unknown as RenameOperationType, {}, [{ id: '1', name: 'a.txt' }])
     ).resolves.toMatchObject({ errorCode: 'INVALID_PAYLOAD' });
 
     await expect(

@@ -2,6 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TitleBar from '../TitleBar';
 
+const electronAPI = vi.mocked(globalThis.electronAPI!);
+
 describe('TitleBar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -14,9 +16,9 @@ describe('TitleBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Maximize' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
-    expect(globalThis.electronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
-    expect(globalThis.electronAPI.maximizeWindow).toHaveBeenCalledTimes(1);
-    expect(globalThis.electronAPI.closeWindow).toHaveBeenCalledTimes(1);
+    expect(electronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
+    expect(electronAPI.maximizeWindow).toHaveBeenCalledTimes(1);
+    expect(electronAPI.closeWindow).toHaveBeenCalledTimes(1);
   });
 
   it('opens native submenus for File, View and Help', () => {
@@ -26,8 +28,8 @@ describe('TitleBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View' }));
     fireEvent.click(screen.getByRole('button', { name: 'Help' }));
 
-    expect(globalThis.electronAPI.showSubmenu).toHaveBeenNthCalledWith(1, 'File', 0, 0);
-    expect(globalThis.electronAPI.showSubmenu).toHaveBeenNthCalledWith(2, 'View', 0, 0);
-    expect(globalThis.electronAPI.showSubmenu).toHaveBeenNthCalledWith(3, 'Help', 0, 0);
+    expect(electronAPI.showSubmenu).toHaveBeenNthCalledWith(1, 'File', 0, 0);
+    expect(electronAPI.showSubmenu).toHaveBeenNthCalledWith(2, 'View', 0, 0);
+    expect(electronAPI.showSubmenu).toHaveBeenNthCalledWith(3, 'Help', 0, 0);
   });
 });

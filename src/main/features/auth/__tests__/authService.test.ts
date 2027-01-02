@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { createAuthService, SCOPES } from '../authService';
+import type { DriveClientLike } from '../../../lib/driveTypes';
 
 const PATHS = {
   tokenPath: '/user-data/token.json',
@@ -15,15 +16,15 @@ const CREDENTIALS_FILE = JSON.stringify({
   },
 });
 
-function createFakeFs(files = {}) {
-  const store = { ...files };
+function createFakeFs(files: Record<string, string> = {}) {
+  const store: Record<string, string> = { ...files };
   return {
     store,
-    readFile: vi.fn(async (filePath) => {
+    readFile: vi.fn(async (filePath: string) => {
       if (filePath in store) return store[filePath];
       throw Object.assign(new Error(`ENOENT: ${filePath}`), { code: 'ENOENT' });
     }),
-    writeFile: vi.fn(async (filePath, data) => {
+    writeFile: vi.fn(async (filePath: string, data: string) => {
       store[filePath] = data;
     }),
   };
@@ -32,9 +33,12 @@ function createFakeFs(files = {}) {
 function createFakeGoogle() {
   return {
     auth: {
-      fromJSON: vi.fn((credentials) => ({ parsed: credentials })),
+      fromJSON: vi.fn((credentials: unknown) => ({ parsed: credentials })),
     },
-    drive: vi.fn(({ auth }) => ({ auth })),
+    drive: vi.fn(
+      ({ auth }: { version: 'v3'; auth: unknown }) =>
+        ({ auth } as unknown as DriveClientLike)
+    ),
   };
 }
 
@@ -143,8 +147,8 @@ describe('createAuthService', () => {
     const fsPromises = createFakeFs({ [PATHS.credentialsPath]: CREDENTIALS_FILE });
     const safeStorage = {
       isEncryptionAvailable: vi.fn(() => true),
-      encryptString: vi.fn((text) => Buffer.from(`enc:${text}`)),
-      decryptString: vi.fn((buffer) => buffer.toString().replace(/^enc:/, '')),
+      encryptString: vi.fn((text: string) => Buffer.from(`enc:${text}`)),
+      decryptString: vi.fn((buffer: Buffer) => buffer.toString().replace(/^enc:/, '')),
     };
     const localAuth = {
       authenticate: vi.fn().mockResolvedValue({ credentials: { refresh_token: 'secret-refresh' } }),

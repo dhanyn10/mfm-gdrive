@@ -93,7 +93,7 @@ Quality gate enforcement:
 - **Supply chain:** GitHub Actions in `.github/workflows/ci.yml` are pinned to
   full commit SHAs with version comments; update both together.
 
-## Repository map (TypeScript everywhere; tests still JS/JSX)
+## Repository map (strict TypeScript everywhere, including tests)
 
 ```text
 src/
@@ -103,7 +103,7 @@ src/
     app/
       createWindow.ts            # hardened BrowserWindow factory (contextIsolation on, nodeIntegration off, sandbox on)
       registerIpc.ts             # composition root: wires services + feature IPC registration
-      __tests__/createWindow.test.js
+      __tests__/createWindow.test.ts
     features/
       auth/
         authService.ts           # token load/save (+ safeStorage encryption) + OAuth authorize
@@ -139,8 +139,8 @@ src/
       notifications/             # NotificationDropdown.tsx, notificationsSlice.ts, errorReporting.tsx
       layout/                    # Navigation.tsx, layoutSlice.ts (folders/execute sidebar visibility)
       window/                    # TitleBar.tsx (window controls)
-      ... each has index.ts as public API + colocated __tests__/ (tests may stay .js/.jsx)
-    __tests__/                   # setup.js + test-utils.jsx
+      ... each has index.ts as public API + colocated __tests__/*.test.ts(x)
+    __tests__/                   # setup.ts + test-utils.tsx + state-fixtures.ts
     vite-env.d.ts                # Vite + svgr asset type refs
   shared/                        # typed shared layer (TS consumed by Vite + esbuild)
     domain/renameOperations.ts   # SINGLE SOURCE for filename transforms (+ test)
@@ -159,8 +159,8 @@ playwright.config.ts             # Playwright config (testDir: test/e2e)
 sonar-project.properties         # SonarCloud project config (sources/tests/coverage exclusions)
 ```
 
-Refactor roadmap complete (Phase 0–3 + Electron hardening + expanded e2e + full TS strict + cleanup):
-- Optional next: migrate JS/JSX tests to TS, expand e2e flows, or add boundary lint.
+Refactor roadmap complete (Phase 0–3 + Electron hardening + expanded e2e + full TS strict + TS test migration + cleanup):
+- Optional next: expand e2e flows or add boundary lint.
 - Import-boundary lint + per-feature docs were intentionally skipped.
 
 ## Architecture rules (do not break)
@@ -184,20 +184,20 @@ Refactor roadmap complete (Phase 0–3 + Electron hardening + expanded e2e + ful
      another feature's internals). Keep the feature graph acyclic:
      `auth` <- `drive`; `drive` <- `notifications`, `rename`, `layout`;
      `notifications` <- `layout`, `rename`; `window` standalone.
-   - Only `src/renderer/app/` (App.jsx, store.js, rootReducer.js, main.jsx) may
-     compose multiple features. `App.jsx` loads cross-feature UI state selectors
+   - Only `src/renderer/app/` (App.tsx, store.ts, rootReducer.ts, main.tsx) may
+     compose multiple features. `App.tsx` loads cross-feature UI state selectors
      and passes them as props (e.g. `FileList` preview/hover props).
    - Data slices must stay free of UI side effects (no React components, toast,
      or other-feature UI imports). Cross-feature reactions belong in
-     `app/store.js` listener middleware (e.g. `drive/reportDriveError` ->
+     `app/store.ts` listener middleware (e.g. `drive/reportDriveError` ->
      `presentDriveError`, closing execute sidebar -> `resetPreviews`).
    - Shared renderer utilities live in `@shared/ui` / `@shared/lib`; static
      assets use the `@assets` alias.
 
 4. **Renderer code calls `apiClient` from `@shared/lib/apiClient`**, not
-   `globalThis.electronAPI` directly (tests may still mock
-   `globalThis.electronAPI`). Add new bridge methods to `preload.ts` and
-   `apiClient.ts` together, and update `src/renderer/__tests__/setup.js`.
+   `globalThis.electronAPI` directly (tests mock the bridge via
+   `vi.mocked(globalThis.electronAPI!)`). Add new bridge methods to `preload.ts`
+   and `apiClient.ts` together, and update `src/renderer/__tests__/setup.ts`.
 
 5. **Main-process features mirror the renderer feature-first layout.**
    - `main.ts` is bootstrap only (app lifecycle + window creation).
@@ -227,10 +227,11 @@ Refactor roadmap complete (Phase 0–3 + Electron hardening + expanded e2e + ful
      `registerMainIpc` (sender frame validation); see Security notes.
 
 6. **TypeScript + build model.**
-   - All app source is strict TypeScript: main/shared node code via
-     `tsconfig.node.json`, renderer + shared DOM/UI code via `tsconfig.web.json`,
-     e2e/Playwright configs via `tsconfig.json`. `pnpm run typecheck` runs all
-     three. Tests (Vitest/Playwright specs) may remain `.js/.jsx/.ts` as-is.
+   - All app source and all tests are strict TypeScript: main/shared node code
+     via `tsconfig.node.json`, renderer + shared DOM/UI code via
+     `tsconfig.web.json`, e2e/Playwright configs via `tsconfig.json`.
+     `pnpm run typecheck` runs all three. Vitest tests use `.test.ts` /
+     `.test.tsx`; Playwright specs use `.spec.ts`.
    - Main and preload are bundled from TS ESM sources to CommonJS by
      `scripts/build-main.mjs` (esbuild) into `dist-main/`; npm packages stay
      external (resolved from node_modules), local `src/shared` TS is bundled.
@@ -246,20 +247,26 @@ Refactor roadmap complete (Phase 0–3 + Electron hardening + expanded e2e + ful
    packaging/e2e; update `build-main.mjs`/`build.files` if adding runtime entry
    points.
 
-8. **Tests are required for behavior changes.**
-   - Domain test: `src/shared/domain/renameOperations.test.js` (Vitest).
-   - Handler/use-case tests: colocated `__tests__/*.test.js`
-     (`// @vitest-environment node` for main-process code).
+8. **Tests are required for behavior changes** (all Vitest tests are `.ts/.tsx`).
+   - Domain test: `src/shared/domain/renameOperations.test.ts` (Vitest).
+   - Handler/use-case tests: colocated `__tests__/*.test.ts`
+     (`// @vitest-environment node` for main-process code). Use typed fakes and
+     cast only at mock boundaries (`as unknown as X`), never `@ts-ignore`.
    - Feature/component tests: colocated
-     `src/renderer/features/<feature>/__tests__/*.test.(js|jsx)` using
-     `src/renderer/__tests__/test-utils.jsx` (tests may stay JS/JSX). Use
-     `createAppStore` from `@/app/store` when testing listener middleware reactions.
+     `src/renderer/features/<feature>/__tests__/*.test.(ts|tsx)` using
+     `src/renderer/__tests__/test-utils.tsx` and typed fixtures from
+     `src/renderer/__tests__/state-fixtures.ts`. Mock the bridge via
+     `vi.mocked(globalThis.electronAPI!)`. Use `createAppStore` from
+     `@/app/store` when testing listener middleware reactions.
+   - Shared test infrastructure: `src/renderer/__tests__/setup.ts` and
+     `state-fixtures.ts` are strict TS; `vitest/globals` types are included in
+     both `tsconfig.node.json` and `tsconfig.web.json`.
    - E2E tests: `test/e2e/*.spec.ts` using Playwright's `_electron`
      (`pnpm run build && pnpm run test:e2e`). For deterministic UI flows without
      Google OAuth/network, use `installIpcStubs` from `test/e2e/ipcStubs.ts`
      (replaces main-process `ipcMain` handlers + records calls on
      `globalThis.__e2eState`, read via `readMainE2EState`).
-   - Update `src/renderer/__tests__/setup.js` mocks whenever `preload.ts` changes.
+   - Update `src/renderer/__tests__/setup.ts` mocks whenever `preload.ts` changes.
 
 9. **Avoid drive-by rewrites.** Keep diffs scoped to the requested feature/bug,
    preserve existing behavior unless asked, and split file moves from logic

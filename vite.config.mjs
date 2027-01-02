@@ -68,7 +68,7 @@ export default defineConfig({
     environment: 'jsdom',
     // Playwright e2e specs under test/e2e are run by `pnpm run test:e2e`, not Vitest.
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,jsx,ts,tsx}'],
-    setupFiles: ['./src/renderer/__tests__/setup.js'],
+    setupFiles: ['./src/renderer/__tests__/setup.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'json', 'html'],

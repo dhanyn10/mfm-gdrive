@@ -38,7 +38,7 @@ describe('Pagination', () => {
 describe('Spinner', () => {
   it('renders an animated svg with custom classes', () => {
     render(<Spinner className="custom-spinner" />);
-    const spinner = document.querySelector('svg');
+    const spinner = screen.getByRole('img', { name: 'Loading' });
     expect(spinner).toHaveClass('animate-spin', 'custom-spinner');
   });
 });

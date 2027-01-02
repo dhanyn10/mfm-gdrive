@@ -1,18 +1,24 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import type { IpcMain } from 'electron';
 import { createTrustedIpcRegistrar } from '../trustedIpc';
+import type { IpcHandler } from '../trustedIpc';
 
 function setup() {
-  const handlers = new Map();
-  const listeners = new Map();
+  const handlers = new Map<string, IpcHandler>();
+  const listeners = new Map<string, IpcHandler>();
   const ipcMain = {
-    handle: vi.fn((channel, handler) => handlers.set(channel, handler)),
-    on: vi.fn((channel, listener) => listeners.set(channel, listener)),
-  };
+    handle: vi.fn((channel: string, handler: IpcHandler) => {
+      handlers.set(channel, handler);
+    }),
+    on: vi.fn((channel: string, listener: IpcHandler) => {
+      listeners.set(channel, listener);
+    }),
+  } as unknown as Pick<IpcMain, 'handle' | 'on'>;
   const logger = { error: vi.fn() };
   const registrar = createTrustedIpcRegistrar({
     ipcMain,
-    isTrustedSender: (event) => Boolean(event?.trusted),
+    isTrustedSender: (event) => Boolean((event as { trusted?: boolean } | null)?.trusted),
     logger,
   });
   return { handlers, listeners, logger, registrar };
@@ -24,10 +30,10 @@ const untrustedEvent = { trusted: false };
 describe('createTrustedIpcRegistrar', () => {
   it('forwards trusted invoke handlers and blocks untrusted senders', async () => {
     const { handlers, logger, registrar } = setup();
-    const listener = vi.fn((_event, value) => value * 2);
+    const listener = vi.fn((_event, value: number) => value * 2);
     registrar.handle('channel', listener);
 
-    const wrapped = handlers.get('channel');
+    const wrapped = handlers.get('channel')!;
     expect(wrapped(trustedEvent, 21)).toBe(42);
     expect(listener).toHaveBeenCalledWith(trustedEvent, 21);
 
@@ -44,7 +50,7 @@ describe('createTrustedIpcRegistrar', () => {
     const listener = vi.fn();
     registrar.on('event', listener);
 
-    const wrapped = listeners.get('event');
+    const wrapped = listeners.get('event')!;
     wrapped(trustedEvent, 'payload');
     expect(listener).toHaveBeenCalledWith(trustedEvent, 'payload');
 

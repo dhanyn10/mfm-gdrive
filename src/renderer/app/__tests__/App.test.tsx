@@ -2,8 +2,14 @@ import { act, render, screen, waitFor } from '../../__tests__/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { createDriveState, createPreloadedState } from '../../__tests__/state-fixtures';
+import type { AuthState } from '@/features/auth';
 
-const authState = (isAuthorized) => ({ isAuthorized, isAuthorizing: false, error: null });
+const electronAPI = vi.mocked(globalThis.electronAPI!);
+
+const authState = (isAuthorized: boolean): AuthState => ({
+  isAuthorized,
+  isAuthorizing: false,
+});
 
 describe('App', () => {
   beforeEach(() => {
@@ -11,21 +17,21 @@ describe('App', () => {
   });
 
   it('checks auth, renders the auth view and handles main-process events', async () => {
-    globalThis.electronAPI.checkAuth.mockResolvedValue(false);
+    electronAPI.checkAuth.mockResolvedValue(false);
     const removeUpdateStatus = vi.fn();
-    globalThis.electronAPI.onUpdateStatus.mockReturnValue(removeUpdateStatus);
+    electronAPI.onUpdateStatus.mockReturnValue(removeUpdateStatus);
 
     const { store, unmount } = render(<App />, {
       preloadedState: createPreloadedState({ auth: authState(false) }),
     });
 
-    await waitFor(() => expect(globalThis.electronAPI.checkAuth).toHaveBeenCalled());
+    await waitFor(() => expect(electronAPI.checkAuth).toHaveBeenCalled());
     expect(await screen.findByTestId('auth-button')).toBeVisible();
 
-    const updateStatus = globalThis.electronAPI.onUpdateStatus.mock.calls[0][0];
-    const authSuccess = globalThis.electronAPI.onAuthSuccess.mock.calls[0][0];
-    const authRequired = globalThis.electronAPI.onAuthRequired.mock.calls[0][0];
-    const operationComplete = globalThis.electronAPI.onOperationComplete.mock.calls[0][0];
+    const updateStatus = electronAPI.onUpdateStatus.mock.calls[0][0];
+    const authSuccess = electronAPI.onAuthSuccess.mock.calls[0][0];
+    const authRequired = electronAPI.onAuthRequired.mock.calls[0][0];
+    const operationComplete = electronAPI.onOperationComplete.mock.calls[0][0];
 
     act(() => {
       updateStatus('sync status');
@@ -50,7 +56,7 @@ describe('App', () => {
   });
 
   it('renders the authenticated workspace including folders and execute sidebar', async () => {
-    globalThis.electronAPI.checkAuth.mockResolvedValue(true);
+    electronAPI.checkAuth.mockResolvedValue(true);
 
     render(<App />, {
       preloadedState: createPreloadedState({
@@ -58,14 +64,13 @@ describe('App', () => {
         layout: { isFoldersOpen: true, isExecuteSidebarOpen: true },
         drive: createDriveState({
           selectedFolderId: 'folder-1',
-          selectedFolderObj: { id: 'folder-1', name: 'Folder A' },
           files: [{ id: 'file-1', name: 'IMG5.jpg' }],
           selectedFileIds: ['file-1'],
         }),
       }),
     });
 
-    await waitFor(() => expect(globalThis.electronAPI.checkAuth).toHaveBeenCalled());
+    await waitFor(() => expect(electronAPI.checkAuth).toHaveBeenCalled());
     expect(screen.getByTestId('refresh-button')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Resize execute sidebar' })).toBeVisible();
     expect(screen.getByText('Execute Menu')).toBeVisible();
