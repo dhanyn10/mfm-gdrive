@@ -41,6 +41,20 @@ export interface MainE2EState {
   undoArgs: { fileId: string; oldName: string } | null;
   getFilesCalls: string[];
   getFoldersCalls: string[];
+  authorizeCalls: number;
+}
+
+export interface IpcStubError {
+  error: string;
+  errorCode?: string;
+}
+
+export interface IpcStubOptions {
+  authorized?: boolean;
+  authorizeSucceeds?: boolean;
+  foldersError?: IpcStubError | null;
+  filesError?: IpcStubError | null;
+  executeError?: IpcStubError | null;
 }
 
 /**
@@ -48,9 +62,15 @@ export interface MainE2EState {
  * e2e tests can exercise folder browsing, selection, preview, rename execution
  * and undo without Google OAuth / network access.
  */
-export async function installIpcStubs(electronApp: ElectronApplication) {
+export async function installIpcStubs(
+  electronApp: ElectronApplication,
+  options: IpcStubOptions = {}
+) {
   const channels = {
     checkAuth: IPC_CHANNELS.checkAuth,
+    authorize: IPC_CHANNELS.authorize,
+    authSuccess: IPC_CHANNELS.authSuccess,
+    authRequired: IPC_CHANNELS.authRequired,
     getFolders: IPC_CHANNELS.getFolders,
     getFiles: IPC_CHANNELS.getFiles,
     executeOperation: IPC_CHANNELS.executeOperation,
@@ -58,22 +78,40 @@ export async function installIpcStubs(electronApp: ElectronApplication) {
     operationComplete: IPC_CHANNELS.operationComplete,
   };
 
+  const resolvedOptions = {
+    authorized: options.authorized ?? true,
+    authorizeSucceeds: options.authorizeSucceeds ?? true,
+    foldersError: options.foldersError ?? null,
+    filesError: options.filesError ?? null,
+    executeError: options.executeError ?? null,
+  };
+
   await electronApp.evaluate(
-    ({ ipcMain }, { channels: ch, fixtures }) => {
+    ({ ipcMain }, { channels: ch, fixtures, options: opts }) => {
       const state: MainE2EState = {
         executeArgs: null,
         undoArgs: null,
         getFilesCalls: [],
         getFoldersCalls: [],
+        authorizeCalls: 0,
       };
       (globalThis as unknown as { __e2eState: MainE2EState }).__e2eState = state;
 
       ipcMain.removeHandler(ch.checkAuth);
-      ipcMain.handle(ch.checkAuth, async () => true);
+      ipcMain.handle(ch.checkAuth, async () => opts.authorized);
+
+      ipcMain.removeAllListeners(ch.authorize);
+      ipcMain.on(ch.authorize, (event) => {
+        state.authorizeCalls += 1;
+        event.sender.send(opts.authorizeSucceeds ? ch.authSuccess : ch.authRequired);
+      });
 
       ipcMain.removeHandler(ch.getFolders);
       ipcMain.handle(ch.getFolders, async (_event, parentId: string = 'root') => {
         state.getFoldersCalls.push(parentId);
+        if (opts.foldersError) {
+          return { folders: [], nextPageToken: null, ...opts.foldersError };
+        }
         return {
           folders: fixtures.folders[parentId] ?? [],
           nextPageToken: null,
@@ -83,6 +121,9 @@ export async function installIpcStubs(electronApp: ElectronApplication) {
       ipcMain.removeHandler(ch.getFiles);
       ipcMain.handle(ch.getFiles, async (_event, folderId: string) => {
         state.getFilesCalls.push(folderId);
+        if (opts.filesError) {
+          return { files: [], nextPageToken: null, ...opts.filesError };
+        }
         return {
           files: fixtures.files[folderId] ?? [],
           nextPageToken: null,
@@ -92,6 +133,9 @@ export async function installIpcStubs(electronApp: ElectronApplication) {
       ipcMain.removeHandler(ch.executeOperation);
       ipcMain.handle(ch.executeOperation, async (event, operation, params, files) => {
         state.executeArgs = { operation, params, files };
+        if (opts.executeError) {
+          return opts.executeError;
+        }
 
         const applyOperation = (
           name: string,
@@ -145,7 +189,7 @@ export async function installIpcStubs(electronApp: ElectronApplication) {
         return true;
       });
     },
-    { channels, fixtures: E2E_FIXTURES }
+    { channels, fixtures: E2E_FIXTURES, options: resolvedOptions }
   );
 }
 

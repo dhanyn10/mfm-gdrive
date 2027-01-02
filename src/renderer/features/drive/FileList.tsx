@@ -5,7 +5,15 @@ import {
   selectAllFilesOnPage,
   selectFileRange,
   clearAllSelections,
-  setPage
+  setPage,
+  selectSelectedFolderId,
+  selectFiles,
+  selectNextFilesPageToken,
+  selectIsLoadingFiles,
+  selectSelectedFileIds,
+  selectCurrentPage,
+  selectItemsPerPage,
+  selectRefreshTrigger,
 } from './driveSlice';
 import type { OperationPreview, SlicePreview } from '@/features/rename';
 import { Spinner } from '@shared/ui/Spinner';
@@ -45,16 +53,16 @@ function FileList({
 }: Readonly<FileListProps>) {
   const dispatch = useAppDispatch();
   const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null);
-  const selectedFolderId = useAppSelector((state) => state.drive.selectedFolderId);
+  const selectedFolderId = useAppSelector(selectSelectedFolderId);
 
-  const files = useAppSelector((state) => state.drive.files);
-  const nextFilesPageToken = useAppSelector((state) => state.drive.nextFilesPageToken);
+  const files = useAppSelector(selectFiles);
+  const nextFilesPageToken = useAppSelector(selectNextFilesPageToken);
 
-  const isLoading = useAppSelector((state) => state.drive.isLoadingFiles);
-  const selectedFileIds = useAppSelector((state) => state.drive.selectedFileIds);
-  const currentPage = useAppSelector((state) => state.drive.currentPage);
-  const itemsPerPage = useAppSelector((state) => state.drive.itemsPerPage);
-  const refreshTrigger = useAppSelector((state) => state.drive.refreshTrigger);
+  const isLoading = useAppSelector(selectIsLoadingFiles);
+  const selectedFileIds = useAppSelector(selectSelectedFileIds);
+  const currentPage = useAppSelector(selectCurrentPage);
+  const itemsPerPage = useAppSelector(selectItemsPerPage);
+  const refreshTrigger = useAppSelector(selectRefreshTrigger);
 
   const totalPages = Math.ceil(files.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;

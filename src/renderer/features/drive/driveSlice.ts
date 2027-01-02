@@ -57,16 +57,23 @@ interface TimeoutError {
   errorCode: string;
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
+
 async function runDriveRequest<TResponse extends { nextPageToken: string | null; error?: string }>(
   request: () => Promise<TResponse | undefined> | undefined,
   dispatch: (action: UnknownAction) => unknown,
-  { logLabel, errorMessage }: { logLabel: string; errorMessage: string }
+  {
+    logLabel,
+    errorMessage,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+  }: { logLabel: string; errorMessage: string; timeoutMs?: number }
 ): Promise<TResponse | null> {
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeoutFallback = new Promise<TimeoutError>((resolve) => {
-      setTimeout(() => {
+      timeoutHandle = setTimeout(() => {
         resolve({ error: 'Request timed out', errorCode: 'ETIMEDOUT' });
-      }, 10000);
+      }, timeoutMs);
     });
 
     const data = await Promise.race([request(), timeoutFallback]);
@@ -79,6 +86,8 @@ async function runDriveRequest<TResponse extends { nextPageToken: string | null;
     console.error(logLabel, error);
     dispatch(reportDriveError({ error: errorMessage }));
     return null;
+  } finally {
+    if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
   }
 }
 
@@ -95,6 +104,7 @@ export const fetchFolders = createAsyncThunk<FoldersResponse | null, FetchFolder
         {
           logLabel: 'Failed to fetch folders:',
           errorMessage: 'An unexpected error occurred while fetching folders.',
+          timeoutMs: customTimeout ?? undefined,
         }
       );
       if (!response) return null;
@@ -124,6 +134,7 @@ export const fetchFiles = createAsyncThunk<FilesResponse | null, FetchFilesArgs>
         {
           logLabel: 'Failed to fetch files:',
           errorMessage: 'An unexpected error occurred while fetching files.',
+          timeoutMs: customTimeout ?? undefined,
         }
       );
       if (!response) return null;

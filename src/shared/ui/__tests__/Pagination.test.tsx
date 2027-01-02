@@ -33,6 +33,32 @@ describe('Pagination', () => {
     expect(screen.getByRole('button', { name: '10' })).toBeVisible();
     expect(screen.getAllByRole('button', { name: '...' })).toHaveLength(2);
   });
+
+  it('shows leading pages with a trailing ellipsis near the start', () => {
+    const onPageChange = vi.fn();
+    render(<Pagination currentPage={2} totalPages={10} onPageChange={onPageChange} />);
+
+    expect(screen.getByRole('button', { name: '1' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '5' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '10' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: '...' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: '4' }));
+    expect(onPageChange).toHaveBeenCalledWith(4);
+  });
+
+  it('shows trailing pages with a leading ellipsis near the end', () => {
+    const onPageChange = vi.fn();
+    render(<Pagination currentPage={9} totalPages={10} onPageChange={onPageChange} />);
+
+    expect(screen.getByRole('button', { name: '1' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '6' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '10' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: '...' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
+    expect(onPageChange).toHaveBeenCalledWith(7);
+  });
 });
 
 describe('Spinner', () => {

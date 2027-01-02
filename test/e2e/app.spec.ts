@@ -1,5 +1,5 @@
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
-import { installIpcStubs, readMainE2EState } from './ipcStubs';
+import { installIpcStubs, readMainE2EState, type IpcStubOptions } from './ipcStubs';
 
 /**
  * Electron smoke tests for MFM GDrive.
@@ -195,10 +195,96 @@ test.describe('MFM GDrive Electron app', () => {
     await expect(page.getByRole('button', { name: 'Select file: notes.txt' })).toBeVisible();
     await expect(searchInput).toHaveCount(0);
   });
+
+  test('authorizes from the auth view and enters the main app (stubbed IPC)', async () => {
+    await installIpcStubs(electronApp, { authorized: false });
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+
+    const authButton = page.getByTestId('auth-button');
+    await expect(authButton).toBeVisible();
+    await expect(authButton).toContainText('Authorize with Google');
+
+    await authButton.click();
+
+    await expect(page.getByTestId('refresh-button')).toBeVisible();
+    expect((await readMainE2EState(electronApp)).authorizeCalls).toBe(1);
+
+    await page.getByTitle('Notifications').click();
+    await expect(page.getByText('Successfully authorized with Google Drive')).toBeVisible();
+  });
+
+  test('stays on the auth view when authorization is not completed (stubbed IPC)', async () => {
+    await installIpcStubs(electronApp, { authorized: false, authorizeSucceeds: false });
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+
+    const authButton = page.getByTestId('auth-button');
+    await expect(authButton).toBeVisible();
+    await authButton.click();
+
+    expect((await readMainE2EState(electronApp)).authorizeCalls).toBe(1);
+    await expect(authButton).toBeVisible();
+    await expect(page.getByTestId('refresh-button')).toHaveCount(0);
+  });
+
+  test('shows a network error toast when a drive request fails (stubbed IPC)', async () => {
+    await installIpcStubs(electronApp, {
+      filesError: {
+        error: 'Connection failed while fetching files.',
+        errorCode: 'NETWORK_ERROR',
+      },
+    });
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.getByTestId('refresh-button')).toBeVisible();
+
+    await page.locator('#folder-folder-1 button').click();
+
+    const toastSummary = page.getByText('Network Error');
+    await expect(toastSummary).toBeVisible();
+    await toastSummary.click();
+    await expect(page.getByText('Connection failed while fetching files.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Select file: IMG5.jpg' })).toHaveCount(0);
+  });
+
+  test('surfaces drive errors in the notification dropdown (stubbed IPC)', async () => {
+    await installIpcStubs(electronApp, {
+      foldersError: { error: 'Could not list folders', errorCode: 'UNKNOWN' },
+    });
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.getByTestId('refresh-button')).toBeVisible();
+
+    await page.getByTitle('Notifications').click();
+    await expect(page.getByText('Could not list folders')).toBeVisible();
+  });
+
+  test('reports execution failures as a notification (stubbed IPC)', async () => {
+    await stubAuthorizedApp(electronApp, page, {
+      executeError: { error: 'Quota exceeded', errorCode: 'UNKNOWN' },
+    });
+    await selectFolderAndFile(page, 'folder-1', 'IMG5.jpg');
+    await openExecuteSidebar(page);
+
+    await chooseOperation(page, 'Replace Text');
+    await page.locator('#replaceTarget').fill('IMG');
+    await page.locator('#replaceWith').fill('PHOTO');
+    await page.getByRole('button', { name: 'RUN OPERATION' }).click();
+
+    await page.getByTitle('Notifications').click();
+    await expect(page.getByText('Execution failed: Quota exceeded')).toBeVisible();
+    // The filename is unchanged after a failed execution
+    await expect(page.getByRole('button', { name: 'Select file: IMG5.jpg' })).toBeVisible();
+  });
 });
 
-async function stubAuthorizedApp(electronApp: ElectronApplication, page: Page) {
-  await installIpcStubs(electronApp);
+async function stubAuthorizedApp(
+  electronApp: ElectronApplication,
+  page: Page,
+  options?: IpcStubOptions
+) {
+  await installIpcStubs(electronApp, options);
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
   await expect(page.getByTestId('refresh-button')).toBeVisible();
